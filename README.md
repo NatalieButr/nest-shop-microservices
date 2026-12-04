@@ -1,0 +1,71 @@
+# nest-shop-microservices
+
+A mini e-commerce backend built as a set of **NestJS microservices** that talk to each other via **REST** (through an API Gateway) and **asynchronous events** (RabbitMQ). Each service owns its own PostgreSQL database.
+
+> Learning / portfolio project: the goal is to show real-world microservice patterns — API Gateway, database per service, event-driven communication, choreography-based saga, idempotent consumers, retries and dead-letter queues.
+
+## Architecture
+
+```mermaid
+flowchart TB
+    Client --> GW[API Gateway]
+    GW -->|REST| Users[users-service]
+    GW -->|REST| Orders[orders-service]
+    Users <-.->|events| MQ[(RabbitMQ)]
+    Orders <-.->|events| MQ
+    Payments[payments-service] <-.->|events| MQ
+    Notifications[notifications-service] <-.->|events| MQ
+    Users --- UDB[(users_db)]
+    Orders --- ODB[(orders_db)]
+    Payments --- PDB[(payments_db)]
+```
+
+### Order flow (choreography saga)
+
+1. `POST /api/orders` → orders-service saves the order with status `PENDING` and publishes `order.created`.
+2. payments-service consumes `order.created`, processes a (mock) payment and publishes `payment.succeeded` or `payment.failed`.
+3. orders-service consumes the payment result and moves the order to `PAID` or `CANCELLED`.
+4. notifications-service sends an email for each of these events.
+
+## Tech stack
+
+| Area | Tools |
+|---|---|
+| Framework | NestJS 11, TypeScript |
+| Messaging | RabbitMQ (`@nestjs/microservices`, RMQ transport) |
+| Database | PostgreSQL 17, one DB per service |
+| Infra | Docker, Docker Compose |
+| Testing | Jest |
+
+## Project structure
+
+```
+apps/
+  api-gateway/        # single entry point for clients
+libs/
+  common/             # shared event names, queue names and event contracts
+docker/
+  postgres/init.sql   # creates a database per service
+```
+
+## Getting started
+
+```bash
+cp .env.example .env
+npm install
+npm run infra:up          # PostgreSQL + RabbitMQ
+npm run start:gateway     # http://localhost:3000/api/health
+```
+
+RabbitMQ management UI: http://localhost:15672 (login `shop` / `shop`).
+
+## Roadmap
+
+- [x] Step 1 — monorepo skeleton, Docker infrastructure, API Gateway health check
+- [ ] Step 2 — users-service: registration, login, JWT
+- [ ] Step 3 — orders-service + `order.created` event
+- [ ] Step 4 — payments-service (mock) + saga
+- [ ] Step 5 — notifications-service (emails)
+- [ ] Step 6 — reliability: idempotency, retries, dead-letter queue
+- [ ] Step 7 — Dockerfiles for services, full `docker compose up`
+- [ ] Step 8 — tests, GitHub Actions CI
