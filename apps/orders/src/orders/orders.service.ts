@@ -1,4 +1,11 @@
-import { CreateOrderDto, EventPublisher, EVENTS, OrderStatus, OrderView } from '@app/common';
+import {
+  CreateOrderDto,
+  EventPublisher,
+  EVENTS,
+  OrderCreatedEvent,
+  OrderStatus,
+  OrderView,
+} from '@app/common';
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
@@ -48,11 +55,11 @@ export class OrdersService {
       totalAmount,
     });
 
-    await this.events.publish(EVENTS.ORDER_CREATED, {
+    await this.events.publish<OrderCreatedEvent>(EVENTS.ORDER_CREATED, {
       orderId: order.id,
       occurredAt: new Date().toISOString(),
       userId: order.userId,
-      items: order.items,
+      items: orderItems,
       totalAmount: order.totalAmount,
     });
 
