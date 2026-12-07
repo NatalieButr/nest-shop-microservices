@@ -6,14 +6,15 @@
   "license": "MIT",
   "scripts": {
     "build": "nest build",
-    "build:all": "nest build api-gateway && nest build users",
+    "build:all": "nest build api-gateway && nest build users && nest build orders",
     "start:dev": "nest start --watch",
     "start:gateway": "nest start api-gateway --watch",
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down",
     "format": "prettier --write \"apps/**/*.ts\" \"libs/**/*.ts\"",
     "test": "jest",
-    "start:users": "nest start users --watch"
+    "start:users": "nest start users --watch",
+    "start:orders": "nest start orders --watch"
   },
   "dependencies": {
     "@nestjs/axios": "^4.0.0",
@@ -69,7 +70,10 @@
     ],
     "moduleNameMapper": {
       "^@app/common(|/.*)$": "<rootDir>/libs/common/src/$1"
-    }
+    },
+    "setupFiles": [
+      "reflect-metadata"
+    ]
   },
   "engines": {
     "node": ">=20"

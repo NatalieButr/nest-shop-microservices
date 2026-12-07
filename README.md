@@ -43,6 +43,7 @@ flowchart TB
 apps/
   api-gateway/        # single entry point for clients, JWT verification
   users/              # registration, login, issues JWT
+  orders/             # product catalog, orders, publishes order.created
 libs/
   common/             # event names, contracts, shared DTOs, EventPublisher
 docker/
@@ -56,6 +57,7 @@ cp .env.example .env
 npm install
 npm run infra:up          # PostgreSQL + RabbitMQ
 npm run start:users       # http://localhost:3001/health
+npm run start:orders      # http://localhost:3002/health
 npm run start:gateway     # http://localhost:3000/api/health
 ```
 
@@ -69,6 +71,12 @@ curl -X POST localhost:3000/api/auth/login -H 'Content-Type: application/json' \
   -d '{"email":"natalie@example.com","password":"super-secret"}'
 
 curl localhost:3000/api/users/me -H "Authorization: Bearer <accessToken>"
+
+curl localhost:3000/api/products
+
+curl -X POST localhost:3000/api/orders -H "Authorization: Bearer <accessToken>" \
+  -H 'Content-Type: application/json' \
+  -d '{"items":[{"productId":"11111111-1111-4111-8111-111111111111","quantity":1}]}'
 ```
 
 RabbitMQ management UI: http://localhost:15672 (login `shop` / `shop`).

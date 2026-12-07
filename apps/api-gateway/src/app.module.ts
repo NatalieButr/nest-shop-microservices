@@ -5,6 +5,9 @@ import { JwtModule } from '@nestjs/jwt';
 import { AuthController } from './auth/auth.controller';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
 import { HealthController } from './health/health.controller';
+import { OrdersClient } from './orders/orders.client';
+import { OrdersController } from './orders/orders.controller';
+import { ProductsController } from './orders/products.controller';
 import { UsersClient } from './users/users.client';
 import { UsersController } from './users/users.controller';
 
@@ -19,7 +22,7 @@ import { UsersController } from './users/users.controller';
       }),
     }),
   ],
-  controllers: [HealthController, AuthController, UsersController],
-  providers: [UsersClient, JwtAuthGuard],
+  controllers: [HealthController, AuthController, UsersController, ProductsController, OrdersController],
+  providers: [UsersClient, OrdersClient, JwtAuthGuard],
 })
 export class AppModule {}

@@ -1,18 +1,18 @@
 /**
- * Контракты (payload) событий. Это "публичный API" между сервисами:
- * менять их нужно аккуратно, потому что от них зависят другие сервисы.
+ * Event payloads are the public API between services: change them with care.
+ * Dates are ISO strings (Date does not survive JSON), money is in integer minor units (cents).
  */
 
 export interface UserRegisteredEvent {
   userId: string;
   email: string;
-  occurredAt: string; // ISO-строка: Date не переживает сериализацию в JSON
+  occurredAt: string;
 }
 
 export interface OrderItem {
   productId: string;
   quantity: number;
-  price: number; // в копейках/центах — деньги никогда не храним во float
+  unitPrice: number;
 }
 
 export interface OrderCreatedEvent {

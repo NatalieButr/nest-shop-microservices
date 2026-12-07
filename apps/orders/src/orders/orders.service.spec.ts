@@ -1,0 +1,192 @@
+import { EVENTS, EventPublisher, OrderCreatedEvent, OrderStatus } from '@app/common';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import { Repository } from 'typeorm';
+import { Product } from '../products/product.entity';
+import { ProductsService } from '../products/products.service';
+import { Order } from './order.entity';
+import { OrdersService } from './orders.service';
+
+const ALICE = 'a1a1a1a1-0000-4000-8000-000000000001';
+const BOB = 'b2b2b2b2-0000-4000-8000-000000000002';
+
+const KEYBOARD: Product = { id: '11111111-1111-4111-8111-111111111111', name: 'Keyboard', price: 12900 };
+const MOUSE: Product = { id: '22222222-2222-4222-8222-222222222222', name: 'Mouse', price: 4950 };
+const UNKNOWN_PRODUCT = '99999999-9999-4999-8999-999999999999';
+
+/**
+ * Minimal in-memory stand-in for Repository<Order>: supports create/save and
+ * find/findOne/findBy/findOneBy with simple equality `where`, so any of those query styles works.
+ */
+class InMemoryOrders {
+  rows: Order[] = [];
+
+  create = jest.fn((data: Partial<Order>) => ({ ...data }) as Order);
+
+  save = jest.fn(async (entity: Partial<Order>) => {
+    const order = entity as Order;
+    order.id ??= randomUUID();
+    order.status ??= OrderStatus.PENDING; // DB column default
+    order.createdAt ??= new Date();
+    order.updatedAt = new Date();
+    if (!this.rows.includes(order)) this.rows.push(order);
+    return order;
+  });
+
+  findBy = jest.fn(async (where: Partial<Order>) => this.rows.filter((row) => matches(row, where)));
+  find = jest.fn(async (options: { where?: Partial<Order> } = {}) => this.findBy(options.where ?? {}));
+  findOneBy = jest.fn(async (where: Partial<Order>) => (await this.findBy(where))[0] ?? null);
+  findOne = jest.fn(async (options: { where: Partial<Order> }) => this.findOneBy(options.where));
+}
+
+function matches(row: Order, where: Partial<Order>): boolean {
+  return Object.entries(where).every(([key, value]) => row[key as keyof Order] === value);
+}
+
+describe('OrdersService', () => {
+  let service: OrdersService;
+  let orders: InMemoryOrders;
+  let products: { findByIds: jest.Mock };
+  let events: { publish: jest.Mock };
+
+  beforeEach(() => {
+    orders = new InMemoryOrders();
+    products = {
+      findByIds: jest.fn(async (ids: string[]) => [KEYBOARD, MOUSE].filter((p) => ids.includes(p.id))),
+    };
+    events = { publish: jest.fn().mockResolvedValue(undefined) };
+    service = new OrdersService(
+      orders as unknown as Repository<Order>,
+      products as unknown as ProductsService,
+      events as unknown as EventPublisher,
+    );
+  });
+
+  const createFor = (userId: string, items = [{ productId: KEYBOARD.id, quantity: 1 }]) =>
+    service.create(userId, { items });
+
+  describe('create', () => {
+    it('saves a PENDING order owned by the user', async () => {
+      const order = await createFor(ALICE);
+
+      expect(orders.rows).toHaveLength(1);
+      expect(order).toEqual(
+        expect.objectContaining({ id: expect.any(String), userId: ALICE, status: OrderStatus.PENDING }),
+      );
+    });
+
+    it('takes unit prices from the catalog, not from the client', async () => {
+      const order = await createFor(ALICE, [
+        { productId: KEYBOARD.id, quantity: 1 },
+        { productId: MOUSE.id, quantity: 2 },
+      ]);
+
+      expect(order.items).toEqual(
+        expect.arrayContaining([
+          { productId: KEYBOARD.id, quantity: 1, unitPrice: 12900 },
+          { productId: MOUSE.id, quantity: 2, unitPrice: 4950 },
+        ]),
+      );
+    });
+
+    it('calculates totalAmount in cents as sum of unitPrice * quantity', async () => {
+      const order = await createFor(ALICE, [
+        { productId: KEYBOARD.id, quantity: 1 },
+        { productId: MOUSE.id, quantity: 3 },
+      ]);
+
+      expect(order.totalAmount).toBe(12900 + 3 * 4950);
+      expect(orders.rows[0].totalAmount).toBe(12900 + 3 * 4950);
+    });
+
+    it('throws BadRequestException for an unknown product and saves nothing', async () => {
+      await expect(
+        createFor(ALICE, [
+          { productId: KEYBOARD.id, quantity: 1 },
+          { productId: UNKNOWN_PRODUCT, quantity: 1 },
+        ]),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(orders.save).not.toHaveBeenCalled();
+      expect(events.publish).not.toHaveBeenCalled();
+    });
+
+    it('throws BadRequestException when the same product appears twice', async () => {
+      await expect(
+        createFor(ALICE, [
+          { productId: KEYBOARD.id, quantity: 1 },
+          { productId: KEYBOARD.id, quantity: 2 },
+        ]),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(orders.save).not.toHaveBeenCalled();
+    });
+
+    it('publishes order.created matching the contract after saving', async () => {
+      const order = await createFor(ALICE, [{ productId: MOUSE.id, quantity: 2 }]);
+
+      expect(events.publish).toHaveBeenCalledTimes(1);
+      const [eventName, payload] = events.publish.mock.calls[0] as [string, OrderCreatedEvent];
+      expect(eventName).toBe(EVENTS.ORDER_CREATED);
+      expect(payload).toEqual({
+        orderId: order.id,
+        userId: ALICE,
+        items: [{ productId: MOUSE.id, quantity: 2, unitPrice: 4950 }],
+        totalAmount: 9900,
+        occurredAt: expect.any(String),
+      });
+      expect(new Date(payload.occurredAt).toISOString()).toBe(payload.occurredAt);
+    });
+
+    it('does not publish when saving fails', async () => {
+      orders.save.mockRejectedValueOnce(new Error('db is down'));
+
+      await expect(createFor(ALICE)).rejects.toThrow('db is down');
+      expect(events.publish).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findAllForUser', () => {
+    it("returns only the user's own orders", async () => {
+      await createFor(ALICE);
+      await createFor(BOB);
+      await createFor(ALICE);
+
+      const result = await service.findAllForUser(ALICE);
+
+      expect(result).toHaveLength(2);
+      expect(result.every((order) => order.userId === ALICE)).toBe(true);
+    });
+
+    it('returns an empty list when the user has no orders', async () => {
+      await expect(service.findAllForUser(ALICE)).resolves.toEqual([]);
+    });
+  });
+
+  describe('findOneForUser', () => {
+    it('returns the order when it belongs to the user', async () => {
+      const created = await createFor(ALICE);
+
+      const order = await service.findOneForUser(ALICE, created.id);
+
+      expect(order).toEqual(expect.objectContaining({ id: created.id, userId: ALICE }));
+    });
+
+    it("throws NotFoundException for someone else's order", async () => {
+      const bobsOrder = await createFor(BOB);
+
+      await expect(service.findOneForUser(ALICE, bobsOrder.id)).rejects.toBeInstanceOf(NotFoundException);
+    });
+
+    it("gives the same error for a missing order and someone else's order", async () => {
+      const bobsOrder = await createFor(BOB);
+
+      const foreign = await service.findOneForUser(ALICE, bobsOrder.id).catch((e: Error) => e);
+      const missing = await service.findOneForUser(ALICE, randomUUID()).catch((e: Error) => e);
+
+      expect(foreign).toBeInstanceOf(NotFoundException);
+      expect(missing).toBeInstanceOf(NotFoundException);
+      expect((foreign as Error).message).toBe((missing as Error).message);
+    });
+  });
+});
