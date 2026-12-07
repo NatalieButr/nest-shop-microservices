@@ -24,6 +24,9 @@ export class Order {
   @Column({ type: 'enum', enum: OrderStatus, default: OrderStatus.PENDING })
   status: OrderStatus;
 
+  @Column({ name: 'cancel_reason', type: 'varchar', nullable: true })
+  cancelReason: string | null;
+
   @Column('integer', { name: 'total_amount' })
   totalAmount: number; // cents
 

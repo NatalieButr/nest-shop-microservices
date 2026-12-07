@@ -6,7 +6,7 @@ import {
   OrderStatus,
   OrderView,
 } from '@app/common';
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { ProductsService } from '../products/products.service';
@@ -15,6 +15,8 @@ import { toOrderView } from './order.mapper';
 
 @Injectable()
 export class OrdersService {
+  private readonly logger = new Logger(OrdersService.name);
+
   constructor(
     @InjectRepository(Order) private readonly orders: Repository<Order>,
     private readonly products: ProductsService,
@@ -52,10 +54,14 @@ export class OrdersService {
 
     await this.events.publish<OrderCreatedEvent>(EVENTS.ORDER_CREATED, {
       orderId: order.id,
-      occurredAt: new Date().toISOString(),
       userId: order.userId,
-      items: orderItems,
+      items: orderItems.map(({ productId, quantity, unitPrice }) => ({
+        productId,
+        quantity,
+        unitPrice,
+      })),
       totalAmount: order.totalAmount,
+      occurredAt: new Date().toISOString(),
     });
 
     return toOrderView(order);
@@ -75,5 +81,38 @@ export class OrdersService {
     }
 
     return toOrderView(order);
+  }
+
+  async markPaid(orderId: string): Promise<void> {
+    const result = await this.orders.update(
+      {
+        id: orderId,
+        status: OrderStatus.PENDING,
+      },
+      {
+        status: OrderStatus.PAID,
+      },
+    );
+
+    if (result.affected === 0) {
+      this.logger.warn(`markPaid skipped: order ${orderId} is not PENDING or does not exist`);
+    }
+  }
+
+  async cancel(orderId: string, reason: string): Promise<void> {
+    const result = await this.orders.update(
+      {
+        id: orderId,
+        status: OrderStatus.PENDING,
+      },
+      {
+        status: OrderStatus.CANCELLED,
+        cancelReason: reason,
+      },
+    );
+
+    if (result.affected === 0) {
+      this.logger.warn(`cancel skipped: order ${orderId} is not PENDING or does not exist`);
+    }
   }
 }

@@ -1,3 +1,6 @@
+// class-transformer decorators in shared DTOs need the Reflect metadata API at import time.
+import 'reflect-metadata';
+
 export * from './constants/queues';
 export * from './constants/events';
 export * from './contracts/events.contracts';

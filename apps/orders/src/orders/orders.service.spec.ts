@@ -27,8 +27,11 @@ class InMemoryOrders {
     const order = entity as Order;
     order.id ??= randomUUID();
     order.status ??= OrderStatus.PENDING; // DB column default
+    order.cancelReason ??= null;
     order.createdAt ??= new Date();
     order.updatedAt = new Date();
+    // Like TypeORM with cascade: saved items get generated ids.
+    order.items?.forEach((item) => (item.id ??= randomUUID()));
     if (!this.rows.includes(order)) this.rows.push(order);
     return order;
   });
@@ -37,6 +40,28 @@ class InMemoryOrders {
   find = jest.fn(async (options: { where?: Partial<Order> } = {}) => this.findBy(options.where ?? {}));
   findOneBy = jest.fn(async (where: Partial<Order>) => (await this.findBy(where))[0] ?? null);
   findOne = jest.fn(async (options: { where: Partial<Order> }) => this.findOneBy(options.where));
+
+  update = jest.fn(async (where: Partial<Order>, changes: Partial<Order>) => {
+    const rows = await this.findBy(where);
+    rows.forEach((row) => Object.assign(row, changes));
+    return { affected: rows.length, raw: [], generatedMaps: [] };
+  });
+
+  seed(overrides: Partial<Order>): Order {
+    const order = {
+      id: randomUUID(),
+      userId: ALICE,
+      status: OrderStatus.PENDING,
+      totalAmount: 12900,
+      cancelReason: null,
+      items: [],
+      createdAt: new Date(),
+      updatedAt: new Date(),
+      ...overrides,
+    } as Order;
+    this.rows.push(order);
+    return order;
+  }
 }
 
 function matches(row: Order, where: Partial<Order>): boolean {
@@ -187,6 +212,65 @@ describe('OrdersService', () => {
       expect(foreign).toBeInstanceOf(NotFoundException);
       expect(missing).toBeInstanceOf(NotFoundException);
       expect((foreign as Error).message).toBe((missing as Error).message);
+    });
+  });
+
+  describe('markPaid', () => {
+    it('moves a PENDING order to PAID', async () => {
+      const order = orders.seed({ status: OrderStatus.PENDING });
+
+      await service.markPaid(order.id);
+
+      expect(orders.rows[0].status).toBe(OrderStatus.PAID);
+    });
+
+    it('is a no-op for an already PAID order (duplicate event delivery)', async () => {
+      const order = orders.seed({ status: OrderStatus.PAID });
+
+      await expect(service.markPaid(order.id)).resolves.toBeUndefined();
+      expect(orders.rows[0].status).toBe(OrderStatus.PAID);
+    });
+
+    it('does not resurrect a CANCELLED order', async () => {
+      const order = orders.seed({ status: OrderStatus.CANCELLED, cancelReason: 'Card declined' });
+
+      await expect(service.markPaid(order.id)).resolves.toBeUndefined();
+      expect(orders.rows[0].status).toBe(OrderStatus.CANCELLED);
+    });
+
+    it('does not throw for an unknown order', async () => {
+      await expect(service.markPaid(randomUUID())).resolves.toBeUndefined();
+    });
+  });
+
+  describe('cancel', () => {
+    it('moves a PENDING order to CANCELLED and stores the reason', async () => {
+      const order = orders.seed({ status: OrderStatus.PENDING });
+
+      await service.cancel(order.id, 'Card declined');
+
+      expect(orders.rows[0].status).toBe(OrderStatus.CANCELLED);
+      expect(orders.rows[0].cancelReason).toBe('Card declined');
+    });
+
+    it('does not cancel an already PAID order', async () => {
+      const order = orders.seed({ status: OrderStatus.PAID });
+
+      await expect(service.cancel(order.id, 'Card declined')).resolves.toBeUndefined();
+      expect(orders.rows[0].status).toBe(OrderStatus.PAID);
+      expect(orders.rows[0].cancelReason).toBeNull();
+    });
+
+    it('keeps the original reason when cancelled twice', async () => {
+      const order = orders.seed({ status: OrderStatus.CANCELLED, cancelReason: 'Card declined' });
+
+      await service.cancel(order.id, 'Another reason');
+
+      expect(orders.rows[0].cancelReason).toBe('Card declined');
+    });
+
+    it('does not throw for an unknown order', async () => {
+      await expect(service.cancel(randomUUID(), 'Card declined')).resolves.toBeUndefined();
     });
   });
 });

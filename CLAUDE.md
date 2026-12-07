@@ -26,7 +26,8 @@ apps/
   api-gateway/   :3000  single entry point, global prefix /api, verifies JWT, proxies to services over HTTP
   users/         :3001  registration, login, issues JWT; publishes user.registered
   orders/        :3002  product catalog (seeded), orders; publishes order.created, consumes payment.*
-  (planned) payments (mock), notifications
+  payments/      :3003  mock provider (declines > PAYMENT_DECLINE_ABOVE_CENTS); consumes order.created, publishes payment.*
+  (planned) notifications
 libs/common/            @app/common: event names, queue names, event contracts, shared DTOs,
                         JwtPayload, EventPublisher + MessagingModule
 docker/postgres/init.sql  creates users_db, orders_db, payments_db
@@ -37,6 +38,7 @@ docker/postgres/init.sql  creates users_db, orders_db, payments_db
 - `EventPublisher` is written directly on `amqp-connection-manager` (not Nest `ClientProxy`): asserts the exchange, publishes persistent JSON in Nest RMQ format `{ pattern, data }` so consumers can use `@EventPattern`.
 - **Database per service** (PostgreSQL 17, TypeORM). A service never reads another service's DB. `synchronize` is on outside production for now — migrations are planned.
 - Gateway forwards the verified user id to services in the `x-user-id` header (`USER_ID_HEADER`); services trust it because only the gateway can reach them.
+- `libs/common/src/index.ts` imports `reflect-metadata` first: services import `@app/common` before `@nestjs/core`, and class-transformer decorators need it at import time.
 - Consumers use `eventConsumerOptions(url, queue)` from `@app/common` (hybrid app: HTTP + RMQ); binding patterns live in `QUEUE_BINDINGS`.
 - **Auth:** stateless JWT, shared `JWT_SECRET`. users-service signs (`{ sub: userId, email }`), gateway verifies in `JwtAuthGuard`; `@CurrentUser()` reads the payload.
 - Order flow (choreography saga): `order.created` → payments → `payment.succeeded | payment.failed` → orders updates status; notifications reacts to all events.
@@ -68,7 +70,7 @@ npm run build:all
 - [x] Step 1 — monorepo skeleton, Docker infra, gateway health check
 - [x] Step 2 — users-service: register, login, JWT (Natalie wrote `AuthService`); verify `npm test -- auth` is green
 - [x] Step 3 — orders-service: create order, publish `order.created`; bind queues to the exchange (Natalie wrote `OrdersService`)
-- [ ] Step 4 — payments-service (mock) + saga, orders reacts to payment results
+- [x] Step 4 — payments-service (mock) + saga, orders reacts to payment results (Natalie wrote `PaymentsService.processOrder`, `OrdersService.markPaid/cancel`)
 - [ ] Step 5 — notifications-service (emails via Mailtrap — Natalie has used it before)
 - [ ] Step 6 — reliability: idempotent consumers, retries, dead-letter queue, Transactional Outbox, TypeORM migrations
 - [ ] Step 7 — Dockerfiles for services, full `docker compose up`

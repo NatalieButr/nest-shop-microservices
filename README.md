@@ -43,7 +43,8 @@ flowchart TB
 apps/
   api-gateway/        # single entry point for clients, JWT verification
   users/              # registration, login, issues JWT
-  orders/             # product catalog, orders, publishes order.created
+  orders/             # product catalog, orders, publishes order.created, reacts to payment results
+  payments/           # mock payment provider, consumes order.created, publishes payment.*
 libs/
   common/             # event names, contracts, shared DTOs, EventPublisher
 docker/
@@ -58,6 +59,7 @@ npm install
 npm run infra:up          # PostgreSQL + RabbitMQ
 npm run start:users       # http://localhost:3001/health
 npm run start:orders      # http://localhost:3002/health
+npm run start:payments    # http://localhost:3003/health
 npm run start:gateway     # http://localhost:3000/api/health
 ```
 
@@ -86,7 +88,7 @@ RabbitMQ management UI: http://localhost:15672 (login `shop` / `shop`).
 - [x] Step 1 — monorepo skeleton, Docker infrastructure, API Gateway health check
 - [x] Step 2 — users-service: registration, login, JWT
 - [x] Step 3 — orders-service + `order.created` event
-- [ ] Step 4 — payments-service (mock) + saga
+- [x] Step 4 — payments-service (mock) + saga
 - [ ] Step 5 — notifications-service (emails)
 - [ ] Step 6 — reliability: idempotency, retries, dead-letter queue
 - [ ] Step 7 — Dockerfiles for services, full `docker compose up`

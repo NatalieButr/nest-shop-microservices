@@ -43,6 +43,7 @@ export interface OrderView {
   status: OrderStatus;
   items: OrderItem[];
   totalAmount: number;
+  cancelReason: string | null;
   createdAt: Date;
 }
 

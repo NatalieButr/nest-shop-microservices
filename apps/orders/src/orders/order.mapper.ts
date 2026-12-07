@@ -12,6 +12,7 @@ export function toOrderView(order: Order): OrderView {
       unitPrice,
     })),
     totalAmount: order.totalAmount,
+    cancelReason: order.cancelReason ?? null,
     createdAt: order.createdAt,
   };
 }

@@ -6,7 +6,7 @@
   "license": "MIT",
   "scripts": {
     "build": "nest build",
-    "build:all": "nest build api-gateway && nest build users && nest build orders",
+    "build:all": "nest build api-gateway && nest build users && nest build orders && nest build payments",
     "start:dev": "nest start --watch",
     "start:gateway": "nest start api-gateway --watch",
     "infra:up": "docker compose up -d",
@@ -14,7 +14,8 @@
     "format": "prettier --write \"apps/**/*.ts\" \"libs/**/*.ts\"",
     "test": "jest",
     "start:users": "nest start users --watch",
-    "start:orders": "nest start orders --watch"
+    "start:orders": "nest start orders --watch",
+    "start:payments": "nest start payments --watch"
   },
   "dependencies": {
     "@nestjs/axios": "^4.0.0",
