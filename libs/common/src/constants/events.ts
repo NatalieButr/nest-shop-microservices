@@ -1,8 +1,4 @@
-/**
- * Имена событий (routing patterns).
- * Формат "<сущность>.<что_произошло>" в прошедшем времени:
- * событие — это факт, который уже случился, а не команда.
- */
+
 export const EVENTS = {
   USER_REGISTERED: 'user.registered',
   ORDER_CREATED: 'order.created',
@@ -11,3 +7,5 @@ export const EVENTS = {
 } as const;
 
 export type EventName = (typeof EVENTS)[keyof typeof EVENTS];
+
+export const EVENTS_EXCHANGE = 'events';

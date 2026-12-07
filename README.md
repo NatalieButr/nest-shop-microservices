@@ -41,9 +41,10 @@ flowchart TB
 
 ```
 apps/
-  api-gateway/        # single entry point for clients
+  api-gateway/        # single entry point for clients, JWT verification
+  users/              # registration, login, issues JWT
 libs/
-  common/             # shared event names, queue names and event contracts
+  common/             # event names, contracts, shared DTOs, EventPublisher
 docker/
   postgres/init.sql   # creates a database per service
 ```
@@ -54,7 +55,20 @@ docker/
 cp .env.example .env
 npm install
 npm run infra:up          # PostgreSQL + RabbitMQ
+npm run start:users       # http://localhost:3001/health
 npm run start:gateway     # http://localhost:3000/api/health
+```
+
+### Try it
+
+```bash
+curl -X POST localhost:3000/api/auth/register -H 'Content-Type: application/json' \
+  -d '{"email":"natalie@example.com","password":"super-secret"}'
+
+curl -X POST localhost:3000/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"natalie@example.com","password":"super-secret"}'
+
+curl localhost:3000/api/users/me -H "Authorization: Bearer <accessToken>"
 ```
 
 RabbitMQ management UI: http://localhost:15672 (login `shop` / `shop`).
@@ -62,7 +76,7 @@ RabbitMQ management UI: http://localhost:15672 (login `shop` / `shop`).
 ## Roadmap
 
 - [x] Step 1 — monorepo skeleton, Docker infrastructure, API Gateway health check
-- [ ] Step 2 — users-service: registration, login, JWT
+- [x] Step 2 — users-service: registration, login, JWT
 - [ ] Step 3 — orders-service + `order.created` event
 - [ ] Step 4 — payments-service (mock) + saga
 - [ ] Step 5 — notifications-service (emails)
