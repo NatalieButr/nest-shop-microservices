@@ -29,11 +29,6 @@ export class OrdersService {
       throw new BadRequestException('Duplicate product id');
     }
     const products = await this.products.findByIds([...uniqueProductIds]);
-
-    if (uniqueProductIds.size !== products.length) {
-      throw new BadRequestException('Invalid product id');
-    }
-
     const productsById = new Map(products.map((product) => [product.id, product]));
 
     const orderItems = dto.items.map(({ productId, quantity }) => {

@@ -85,7 +85,7 @@ RabbitMQ management UI: http://localhost:15672 (login `shop` / `shop`).
 
 - [x] Step 1 — monorepo skeleton, Docker infrastructure, API Gateway health check
 - [x] Step 2 — users-service: registration, login, JWT
-- [ ] Step 3 — orders-service + `order.created` event
+- [x] Step 3 — orders-service + `order.created` event
 - [ ] Step 4 — payments-service (mock) + saga
 - [ ] Step 5 — notifications-service (emails)
 - [ ] Step 6 — reliability: idempotency, retries, dead-letter queue

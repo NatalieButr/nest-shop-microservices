@@ -67,7 +67,7 @@ npm run build:all
 
 - [x] Step 1 — monorepo skeleton, Docker infra, gateway health check
 - [x] Step 2 — users-service: register, login, JWT (Natalie wrote `AuthService`); verify `npm test -- auth` is green
-- [ ] Step 3 — orders-service: create order, publish `order.created`; bind queues to the exchange
+- [x] Step 3 — orders-service: create order, publish `order.created`; bind queues to the exchange (Natalie wrote `OrdersService`)
 - [ ] Step 4 — payments-service (mock) + saga, orders reacts to payment results
 - [ ] Step 5 — notifications-service (emails via Mailtrap — Natalie has used it before)
 - [ ] Step 6 — reliability: idempotent consumers, retries, dead-letter queue, Transactional Outbox, TypeORM migrations
