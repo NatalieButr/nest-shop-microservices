@@ -1,7 +1,8 @@
-import { EVENTS, EventPublisher, OrderCreatedEvent, OrderStatus } from '@app/common';
+import { EVENTS, OrderCreatedEvent, OrderStatus, OutboxService } from '@app/common';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Repository } from 'typeorm';
+import { FakeOutbox } from '@app/common/testing/fake-outbox';
 import { Product } from '../products/product.entity';
 import { ProductsService } from '../products/products.service';
 import { Order } from './order.entity';
@@ -72,18 +73,18 @@ describe('OrdersService', () => {
   let service: OrdersService;
   let orders: InMemoryOrders;
   let products: { findByIds: jest.Mock };
-  let events: { publish: jest.Mock };
+  let outbox: FakeOutbox;
 
   beforeEach(() => {
     orders = new InMemoryOrders();
     products = {
       findByIds: jest.fn(async (ids: string[]) => [KEYBOARD, MOUSE].filter((p) => ids.includes(p.id))),
     };
-    events = { publish: jest.fn().mockResolvedValue(undefined) };
+    outbox = new FakeOutbox().register(Order, orders);
     service = new OrdersService(
       orders as unknown as Repository<Order>,
       products as unknown as ProductsService,
-      events as unknown as EventPublisher,
+      outbox as unknown as OutboxService,
     );
   });
 
@@ -133,7 +134,7 @@ describe('OrdersService', () => {
       ).rejects.toBeInstanceOf(BadRequestException);
 
       expect(orders.save).not.toHaveBeenCalled();
-      expect(events.publish).not.toHaveBeenCalled();
+      expect(outbox.stored).toEqual([]);
     });
 
     it('throws BadRequestException when the same product appears twice', async () => {
@@ -147,12 +148,11 @@ describe('OrdersService', () => {
       expect(orders.save).not.toHaveBeenCalled();
     });
 
-    it('publishes order.created matching the contract after saving', async () => {
+    it('stores order.created in the outbox, matching the contract', async () => {
       const order = await createFor(ALICE, [{ productId: MOUSE.id, quantity: 2 }]);
 
-      expect(events.publish).toHaveBeenCalledTimes(1);
-      const [eventName, payload] = events.publish.mock.calls[0] as [string, OrderCreatedEvent];
-      expect(eventName).toBe(EVENTS.ORDER_CREATED);
+      expect(outbox.stored).toHaveLength(1);
+      const [payload] = outbox.storedEvents(EVENTS.ORDER_CREATED) as OrderCreatedEvent[];
       expect(payload).toEqual({
         orderId: order.id,
         userId: ALICE,
@@ -163,11 +163,26 @@ describe('OrdersService', () => {
       expect(new Date(payload.occurredAt).toISOString()).toBe(payload.occurredAt);
     });
 
-    it('does not publish when saving fails', async () => {
+    it('saves the order and the event in one transaction (through tx.manager)', async () => {
+      await createFor(ALICE);
+
+      expect(outbox.transaction).toHaveBeenCalledTimes(1);
+      expect(outbox.writesOf(Order)).toHaveLength(1);
+    });
+
+    it('stores no event when saving the order fails', async () => {
       orders.save.mockRejectedValueOnce(new Error('db is down'));
 
       await expect(createFor(ALICE)).rejects.toThrow('db is down');
-      expect(events.publish).not.toHaveBeenCalled();
+      expect(outbox.stored).toEqual([]);
+    });
+
+    it('rolls back the order when the event cannot be stored', async () => {
+      outbox.failNextPublish();
+
+      await expect(createFor(ALICE)).rejects.toThrow('outbox insert failed');
+      expect(orders.rows).toEqual([]);
+      expect(outbox.stored).toEqual([]);
     });
   });
 

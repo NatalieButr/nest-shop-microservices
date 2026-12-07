@@ -1,10 +1,11 @@
 import {
   EVENTS,
-  EventPublisher,
   OrderCreatedEvent,
+  OutboxService,
   PaymentFailedEvent,
   PaymentSucceededEvent,
 } from '@app/common';
+import { FakeOutbox } from '@app/common/testing/fake-outbox';
 import { randomUUID } from 'crypto';
 import { Repository } from 'typeorm';
 import { ChargeResult, PaymentGateway } from './payment-gateway';
@@ -30,25 +31,53 @@ class InMemoryPayments {
     payment.transactionId ??= null;
     payment.failureReason ??= null;
     payment.createdAt ??= new Date();
+    // Like the unique index on order_id.
+    if (this.rows.some((row) => row !== payment && row.orderId === payment.orderId)) {
+      throw Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' });
+    }
     if (!this.rows.includes(payment)) this.rows.push(payment);
     return payment;
   });
+
+  findOneBy = jest.fn(async (where: Partial<Payment>) => this.rows.find((row) => matches(row, where)) ?? null);
+  findOne = jest.fn(async (options: { where: Partial<Payment> }) => this.findOneBy(options.where));
+  existsBy = jest.fn(async (where: Partial<Payment>) => this.rows.some((row) => matches(row, where)));
+
+  seed(overrides: Partial<Payment>): Payment {
+    const payment = {
+      id: randomUUID(),
+      orderId: ORDER_CREATED.orderId,
+      userId: ORDER_CREATED.userId,
+      amount: ORDER_CREATED.totalAmount,
+      status: PaymentStatus.SUCCEEDED,
+      transactionId: 'mock_tx_first',
+      failureReason: null,
+      createdAt: new Date(),
+      ...overrides,
+    } as Payment;
+    this.rows.push(payment);
+    return payment;
+  }
+}
+
+function matches(row: Payment, where: Partial<Payment>): boolean {
+  return Object.entries(where).every(([key, value]) => row[key as keyof Payment] === value);
 }
 
 describe('PaymentsService', () => {
   let service: PaymentsService;
   let payments: InMemoryPayments;
-  let gateway: { charge: jest.Mock<Promise<ChargeResult>, [string, number]> };
-  let events: { publish: jest.Mock };
+  let gateway: { charge: jest.Mock<Promise<ChargeResult>, [string, number, string]> };
+  let outbox: FakeOutbox;
 
   beforeEach(() => {
     payments = new InMemoryPayments();
     gateway = { charge: jest.fn().mockResolvedValue({ success: true, transactionId: 'mock_tx_1' }) };
-    events = { publish: jest.fn().mockResolvedValue(undefined) };
+    outbox = new FakeOutbox().register(Payment, payments);
     service = new PaymentsService(
       payments as unknown as Repository<Payment>,
       gateway as unknown as PaymentGateway,
-      events as unknown as EventPublisher,
+      outbox as unknown as OutboxService,
     );
   });
 
@@ -57,7 +86,7 @@ describe('PaymentsService', () => {
   it("charges the order's totalAmount for its user", async () => {
     await service.processOrder(ORDER_CREATED);
 
-    expect(gateway.charge).toHaveBeenCalledWith(ORDER_CREATED.userId, 9900);
+    expect(gateway.charge).toHaveBeenCalledWith(ORDER_CREATED.userId, 9900, expect.any(String));
   });
 
   describe('when the charge succeeds', () => {
@@ -77,12 +106,11 @@ describe('PaymentsService', () => {
       );
     });
 
-    it('publishes payment.succeeded matching the contract', async () => {
+    it('stores payment.succeeded in the outbox, matching the contract', async () => {
       await service.processOrder(ORDER_CREATED);
 
-      expect(events.publish).toHaveBeenCalledTimes(1);
-      const [eventName, payload] = events.publish.mock.calls[0] as [string, PaymentSucceededEvent];
-      expect(eventName).toBe(EVENTS.PAYMENT_SUCCEEDED);
+      expect(outbox.stored).toHaveLength(1);
+      const [payload] = outbox.storedEvents(EVENTS.PAYMENT_SUCCEEDED) as PaymentSucceededEvent[];
       expect(payload).toEqual({
         paymentId: payments.rows[0].id,
         orderId: ORDER_CREATED.orderId,
@@ -112,14 +140,13 @@ describe('PaymentsService', () => {
       );
     });
 
-    it('publishes payment.failed matching the contract', async () => {
+    it('stores payment.failed in the outbox, matching the contract', async () => {
       decline();
 
       await service.processOrder(ORDER_CREATED);
 
-      expect(events.publish).toHaveBeenCalledTimes(1);
-      const [eventName, payload] = events.publish.mock.calls[0] as [string, PaymentFailedEvent];
-      expect(eventName).toBe(EVENTS.PAYMENT_FAILED);
+      expect(outbox.stored).toHaveLength(1);
+      const [payload] = outbox.storedEvents(EVENTS.PAYMENT_FAILED) as PaymentFailedEvent[];
       expect(payload).toEqual({
         orderId: ORDER_CREATED.orderId,
         userId: ORDER_CREATED.userId,
@@ -129,18 +156,67 @@ describe('PaymentsService', () => {
     });
   });
 
-  it('does not publish when saving the payment fails', async () => {
+  it('saves the payment and the event in one transaction (through tx.manager)', async () => {
+    await service.processOrder(ORDER_CREATED);
+
+    expect(outbox.transaction).toHaveBeenCalledTimes(1);
+    expect(outbox.writesOf(Payment)).toHaveLength(1);
+  });
+
+  it('stores no event when saving the payment fails', async () => {
     payments.save.mockRejectedValueOnce(new Error('db is down'));
 
     await expect(service.processOrder(ORDER_CREATED)).rejects.toThrow('db is down');
-    expect(events.publish).not.toHaveBeenCalled();
+    expect(outbox.stored).toEqual([]);
   });
 
-  it('does not save or publish anything when the provider is unreachable', async () => {
+  it('rolls back the payment when the event cannot be stored (the retry will find no payment and try again)', async () => {
+    outbox.failNextPublish();
+
+    await expect(service.processOrder(ORDER_CREATED)).rejects.toThrow('outbox insert failed');
+    expect(payments.rows).toEqual([]);
+    expect(outbox.stored).toEqual([]);
+  });
+
+  it('does not save or store anything when the provider is unreachable', async () => {
     gateway.charge.mockRejectedValueOnce(new Error('provider timeout'));
 
     await expect(service.processOrder(ORDER_CREATED)).rejects.toThrow('provider timeout');
     expect(payments.save).not.toHaveBeenCalled();
-    expect(events.publish).not.toHaveBeenCalled();
+    expect(outbox.stored).toEqual([]);
+  });
+
+  describe('idempotency (step 6b): order.created delivered again', () => {
+    it('uses orderId as the idempotency key for the provider', async () => {
+      await service.processOrder(ORDER_CREATED);
+
+      expect(gateway.charge).toHaveBeenCalledWith(ORDER_CREATED.userId, 9900, ORDER_CREATED.orderId);
+    });
+
+    it('does not charge again when the order already has a payment', async () => {
+      payments.seed({ status: PaymentStatus.SUCCEEDED });
+
+      await service.processOrder(ORDER_CREATED);
+
+      expect(gateway.charge).not.toHaveBeenCalled();
+      expect(payments.rows).toHaveLength(1);
+    });
+
+    it('stores no new event for an existing payment: its event was committed together with it (step 6c)', async () => {
+      payments.seed({ status: PaymentStatus.SUCCEEDED });
+
+      await service.processOrder(ORDER_CREATED);
+
+      expect(outbox.stored).toEqual([]);
+    });
+
+    it('stores no new event for an existing failed payment either', async () => {
+      payments.seed({ status: PaymentStatus.FAILED, transactionId: null, failureReason: 'Card declined' });
+
+      await service.processOrder(ORDER_CREATED);
+
+      expect(gateway.charge).not.toHaveBeenCalled();
+      expect(outbox.stored).toEqual([]);
+    });
   });
 });

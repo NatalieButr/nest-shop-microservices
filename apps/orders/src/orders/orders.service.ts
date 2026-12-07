@@ -1,10 +1,10 @@
 import {
   CreateOrderDto,
-  EventPublisher,
   EVENTS,
   OrderCreatedEvent,
   OrderStatus,
   OrderView,
+  OutboxService,
 } from '@app/common';
 import { BadRequestException, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
@@ -20,7 +20,7 @@ export class OrdersService {
   constructor(
     @InjectRepository(Order) private readonly orders: Repository<Order>,
     private readonly products: ProductsService,
-    private readonly events: EventPublisher,
+    private readonly outbox: OutboxService,
   ) {}
 
   async create(userId: string, dto: CreateOrderDto): Promise<OrderView> {
@@ -45,23 +45,26 @@ export class OrdersService {
       return acc + cur.unitPrice * cur.quantity;
     }, 0);
 
-    const order = await this.orders.save({
-      userId,
-      status: OrderStatus.PENDING,
-      items: orderItems,
-      totalAmount,
-    });
+    const order = await this.outbox.transaction(async (tx) => {
+      const createdOrder = await tx.manager.save(Order, {
+        userId,
+        status: OrderStatus.PENDING,
+        items: orderItems,
+        totalAmount,
+      });
 
-    await this.events.publish<OrderCreatedEvent>(EVENTS.ORDER_CREATED, {
-      orderId: order.id,
-      userId: order.userId,
-      items: orderItems.map(({ productId, quantity, unitPrice }) => ({
-        productId,
-        quantity,
-        unitPrice,
-      })),
-      totalAmount: order.totalAmount,
-      occurredAt: new Date().toISOString(),
+      await tx.publish<OrderCreatedEvent>(EVENTS.ORDER_CREATED, {
+        orderId: createdOrder.id,
+        userId: createdOrder.userId,
+        items: orderItems.map(({ productId, quantity, unitPrice }) => ({
+          productId,
+          quantity,
+          unitPrice,
+        })),
+        totalAmount: createdOrder.totalAmount,
+        occurredAt: new Date().toISOString(),
+      });
+      return createdOrder;
     });
 
     return toOrderView(order);

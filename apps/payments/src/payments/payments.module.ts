@@ -1,4 +1,4 @@
-import { MessagingModule } from '@app/common';
+import { MessagingModule, OutboxModule } from '@app/common';
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PaymentGateway } from './payment-gateway';
@@ -7,7 +7,7 @@ import { PaymentsEventsController } from './payments-events.controller';
 import { PaymentsService } from './payments.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Payment]), MessagingModule],
+  imports: [TypeOrmModule.forFeature([Payment]), MessagingModule, OutboxModule],
   controllers: [PaymentsEventsController],
   providers: [PaymentsService, PaymentGateway],
 })

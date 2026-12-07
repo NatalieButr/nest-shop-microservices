@@ -1,5 +1,6 @@
 import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { randomUUID } from 'crypto';
 import { AmqpConnectionManager, ChannelWrapper, connect } from 'amqp-connection-manager';
 import type { ConfirmChannel } from 'amqplib';
 import { EVENTS_EXCHANGE, EventName } from '../constants/events';
@@ -31,14 +32,25 @@ export class EventPublisher implements OnModuleInit, OnModuleDestroy {
     });
   }
 
-  async publish<T>(event: EventName, data: T): Promise<void> {
+  /**
+   * eventId goes into the AMQP messageId property: consumers use it to deduplicate redeliveries.
+   * Pass it explicitly when the id is chosen earlier (e.g. stored in an outbox row).
+   */
+  async publish<T>(event: EventName, data: T, eventId: string = randomUUID()): Promise<void> {
     await this.channel.publish(
       EVENTS_EXCHANGE,
       event,
       { pattern: event, data },
-      { persistent: true, contentType: 'application/json' },
+      {
+        persistent: true,
+        contentType: 'application/json',
+        messageId: eventId,
+        timestamp: Date.now(),
+        // Resolves only after the broker confirms; while RabbitMQ is down, fail instead of waiting forever.
+        timeout: 5000,
+      },
     );
-    this.logger.log(`Published ${event}`);
+    this.logger.log(`Published ${event} (${eventId})`);
   }
 
   async onModuleDestroy() {

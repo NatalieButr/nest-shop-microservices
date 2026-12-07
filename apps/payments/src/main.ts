@@ -1,4 +1,4 @@
-import { eventConsumerOptions, QUEUES } from '@app/common';
+import { connectEventConsumer, QUEUES } from '@app/common';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
@@ -11,7 +11,7 @@ async function bootstrap() {
   app.enableShutdownHooks();
 
   // No public API: payments only reacts to order.* events. HTTP is kept for the health check.
-  app.connectMicroservice(eventConsumerOptions(config.getOrThrow<string>('RABBITMQ_URL'), QUEUES.PAYMENTS));
+  await connectEventConsumer(app, QUEUES.PAYMENTS);
   await app.startAllMicroservices();
 
   const port = config.get<number>('PAYMENTS_PORT', 3003);

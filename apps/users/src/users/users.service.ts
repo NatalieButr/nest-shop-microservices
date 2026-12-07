@@ -1,7 +1,7 @@
 import { PublicUser } from '@app/common';
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 import { User } from './user.entity';
 
 @Injectable()
@@ -16,8 +16,10 @@ export class UsersService {
     return this.users.findOne({ where: { id } });
   }
 
-  create(email: string, passwordHash: string): Promise<User> {
-    return this.users.save(this.users.create({ email, passwordHash }));
+  /** Pass `manager` (e.g. tx.manager from OutboxService.transaction) to save inside that transaction. */
+  create(email: string, passwordHash: string, manager?: EntityManager): Promise<User> {
+    const users = manager?.getRepository(User) ?? this.users;
+    return users.save(users.create({ email, passwordHash }));
   }
 
   static toPublic(user: User): PublicUser {

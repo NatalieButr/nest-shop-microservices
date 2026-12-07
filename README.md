@@ -45,6 +45,7 @@ apps/
   users/              # registration, login, issues JWT
   orders/             # product catalog, orders, publishes order.created, reacts to payment results
   payments/           # mock payment provider, consumes order.created, publishes payment.*
+  notifications/      # emails (Mailtrap) for every event, local projection of user contacts
 libs/
   common/             # event names, contracts, shared DTOs, EventPublisher
 docker/
@@ -60,6 +61,7 @@ npm run infra:up          # PostgreSQL + RabbitMQ
 npm run start:users       # http://localhost:3001/health
 npm run start:orders      # http://localhost:3002/health
 npm run start:payments    # http://localhost:3003/health
+npm run start:notifications  # http://localhost:3004/health
 npm run start:gateway     # http://localhost:3000/api/health
 ```
 
@@ -89,7 +91,7 @@ RabbitMQ management UI: http://localhost:15672 (login `shop` / `shop`).
 - [x] Step 2 — users-service: registration, login, JWT
 - [x] Step 3 — orders-service + `order.created` event
 - [x] Step 4 — payments-service (mock) + saga
-- [ ] Step 5 — notifications-service (emails)
+- [x] Step 5 — notifications-service (emails)
 - [ ] Step 6 — reliability: idempotency, retries, dead-letter queue
 - [ ] Step 7 — Dockerfiles for services, full `docker compose up`
 - [ ] Step 8 — tests, GitHub Actions CI

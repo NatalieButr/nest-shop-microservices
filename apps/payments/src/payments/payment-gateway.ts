@@ -6,23 +6,36 @@ export type ChargeResult = { success: true; transactionId: string } | { success:
 
 /**
  * Mock of an external payment provider (think Stripe).
- * Declines any amount above PAYMENT_DECLINE_ABOVE_CENTS so both saga branches are easy to trigger.
+ * - Declines any amount above PAYMENT_DECLINE_ABOVE_CENTS so both saga branches are easy to trigger.
+ * - Supports idempotency keys like Stripe's `Idempotency-Key` header: a repeated charge with the same key
+ *   does not charge again and returns the first result. (In-memory here, so it resets on restart.)
  */
 @Injectable()
 export class PaymentGateway {
   private readonly logger = new Logger(PaymentGateway.name);
   private readonly declineAbove: number;
+  private readonly results = new Map<string, ChargeResult>();
 
   constructor(config: ConfigService) {
     this.declineAbove = Number(config.get('PAYMENT_DECLINE_ABOVE_CENTS', 100000));
   }
 
-  async charge(userId: string, amount: number): Promise<ChargeResult> {
+  async charge(userId: string, amount: number, idempotencyKey: string): Promise<ChargeResult> {
     await new Promise((resolve) => setTimeout(resolve, 300)); // network latency
-    if (amount > this.declineAbove) {
-      this.logger.warn(`Declined ${amount} for user ${userId}`);
-      return { success: false, reason: 'Card declined: amount exceeds limit' };
+
+    const previous = this.results.get(idempotencyKey);
+    if (previous) {
+      this.logger.warn(`Idempotent replay for key ${idempotencyKey}: not charging again`);
+      return previous;
     }
-    return { success: true, transactionId: `mock_${randomUUID()}` };
+
+    const result: ChargeResult =
+      amount > this.declineAbove
+        ? { success: false, reason: 'Card declined: amount exceeds limit' }
+        : { success: true, transactionId: `mock_${randomUUID()}` };
+    this.results.set(idempotencyKey, result);
+
+    this.logger.log(`${result.success ? 'Charged' : 'Declined'} ${amount} for user ${userId} (key ${idempotencyKey})`);
+    return result;
   }
 }

@@ -27,10 +27,10 @@ apps/
   users/         :3001  registration, login, issues JWT; publishes user.registered
   orders/        :3002  product catalog (seeded), orders; publishes order.created, consumes payment.*
   payments/      :3003  mock provider (declines > PAYMENT_DECLINE_ABOVE_CENTS); consumes order.created, publishes payment.*
-  (planned) notifications
+  notifications/ :3004  consumes all events (#); local projection user_contacts (userId → email) from user.registered; emails via nodemailer (Mailtrap), dry-run logging when MAIL_HOST/MAIL_USER unset
 libs/common/            @app/common: event names, queue names, event contracts, shared DTOs,
                         JwtPayload, EventPublisher + MessagingModule
-docker/postgres/init.sql  creates users_db, orders_db, payments_db
+docker/postgres/init.sql  creates users_db, orders_db, payments_db, notifications_db (runs only on a fresh volume)
 ```
 
 - **Sync:** client → API Gateway → services over REST (`@nestjs/axios`). Gateway passes downstream 4xx/5xx through, network errors become 503.
@@ -39,7 +39,12 @@ docker/postgres/init.sql  creates users_db, orders_db, payments_db
 - **Database per service** (PostgreSQL 17, TypeORM). A service never reads another service's DB. `synchronize` is on outside production for now — migrations are planned.
 - Gateway forwards the verified user id to services in the `x-user-id` header (`USER_ID_HEADER`); services trust it because only the gateway can reach them.
 - `libs/common/src/index.ts` imports `reflect-metadata` first: services import `@app/common` before `@nestjs/core`, and class-transformer decorators need it at import time.
-- Consumers use `eventConsumerOptions(url, queue)` from `@app/common` (hybrid app: HTTP + RMQ); binding patterns live in `QUEUE_BINDINGS`.
+- Consumers call `await connectEventConsumer(app, QUEUES.X)` in `main.ts` (hybrid app: HTTP + RMQ); binding patterns live in `QUEUE_BINDINGS`.
+- **Reliability (6a):** `noAck: false`, `prefetchCount: 10`. `EventAckInterceptor` acks on success; on failure copies the message to `<queue>.retry` (per-message `expiration` = `EVENT_RETRY_DELAY_MS`, dead-letters back to `<queue>` via the default exchange) with `x-retry-count`/`x-last-error` headers, after `EVENT_MAX_RETRIES` to `<queue>.dlq`, then acks the original. Throw `NonRetriableError` to skip retries. Copy + ack is not atomic → handlers must be idempotent.
+- **Idempotency (6b):** `EventPublisher.publish(event, data, eventId?)` puts the eventId into AMQP `messageId`; retries keep it. Handlers read it with `@EventId()` (missing id → `NonRetriableError` → DLQ). Two strategies: **natural key** (payments: one payment per `orderId` + provider idempotency key; orders: conditional `UPDATE`) and **dedup table** (`IdempotencyModule` → `processed_events`, `IdempotencyService.runOnce(eventId, work)` inserts the marker and runs `work` in one transaction).
+- **Transactional Outbox (6c):** users/orders/payments never publish to RabbitMQ directly. `OutboxService.transaction(async (tx) => …)` runs one DB transaction: business writes only via `tx.manager`, events via `tx.publish` (INSERT into the service's `outbox` table). `OutboxRelay` (poll `OUTBOX_POLL_MS` + `kick()` after commit) picks rows with `FOR UPDATE SKIP LOCKED`, publishes with the row id as eventId, sets `published_at`; on failure bumps `attempts`/`last_error` and stops the batch (keeps order). At-least-once → consumers stay idempotent (6b). External calls (payment provider) stay outside the transaction. `UsersService.create(..., manager?)` accepts the tx manager. Specs use `FakeOutbox` (`@app/common/testing/fake-outbox`, specs only) with rollback semantics.
+- Gotcha: RabbitMQ queue arguments are immutable — re-declaring a queue with different `x-*` args fails with `PRECONDITION_FAILED` and crashes the service. That's why the retry delay is per-message `expiration`, not queue `x-message-ttl`. Changing args of an existing queue = delete it (when empty) or use a RabbitMQ policy.
+- Gotcha: `connectMicroservice()` registers handlers immediately, so interceptors must be set on the app **before** it, with `inheritAppConfig: true` (Nest warns "Cannot apply global interceptors" otherwise).
 - **Auth:** stateless JWT, shared `JWT_SECRET`. users-service signs (`{ sub: userId, email }`), gateway verifies in `JwtAuthGuard`; `@CurrentUser()` reads the payload.
 - Order flow (choreography saga): `order.created` → payments → `payment.succeeded | payment.failed` → orders updates status; notifications reacts to all events.
 
@@ -71,8 +76,12 @@ npm run build:all
 - [x] Step 2 — users-service: register, login, JWT (Natalie wrote `AuthService`); verify `npm test -- auth` is green
 - [x] Step 3 — orders-service: create order, publish `order.created`; bind queues to the exchange (Natalie wrote `OrdersService`)
 - [x] Step 4 — payments-service (mock) + saga, orders reacts to payment results (Natalie wrote `PaymentsService.processOrder`, `OrdersService.markPaid/cancel`)
-- [ ] Step 5 — notifications-service (emails via Mailtrap — Natalie has used it before)
-- [ ] Step 6 — reliability: idempotent consumers, retries, dead-letter queue, Transactional Outbox, TypeORM migrations
+- [x] Step 5 — notifications-service (emails via Mailtrap — Natalie has used it before); Natalie wrote `NotificationsService`
+- [ ] Step 6 — reliability, in parts:
+  - [x] 6a — manual ack, retries via retry queue + TTL, dead-letter queue
+  - [x] 6b — idempotent consumers: eventId in `messageId`, `processed_events` + `runOnce`, provider idempotency key (Natalie wrote `PaymentsService.processOrder` idempotency and `NotificationsService` dedup)
+  - [x] 6c — Transactional Outbox (Natalie converted `AuthService.register`, `OrdersService.create`; verified live with RabbitMQ stopped: events wait in `outbox`, delivered after restart)
+  - [ ] 6d — TypeORM migrations instead of `synchronize`
 - [ ] Step 7 — Dockerfiles for services, full `docker compose up`
 - [ ] Step 8 — tests, GitHub Actions CI
 - [ ] Possible later — deploy to AWS: first EC2 + docker compose via GitHub Actions, then optionally ECS Fargate + RDS + Amazon MQ with Terraform (destroy after demo; watch costs)
@@ -80,5 +89,5 @@ npm run build:all
 ## Open questions to revisit with Natalie
 
 - Race condition in `register`: two concurrent requests with the same email both pass `findByEmail`; the unique constraint fails → currently a 500. Handle Postgres error `23505` → `ConflictException`.
-- User saved but `publish` failed (RabbitMQ down) → lost event. Leads to the Transactional Outbox pattern (step 6).
+- Published outbox rows are never deleted: add a cleanup job (e.g. delete `published_at < now() - 7 days`).
 - Why bcrypt and not SHA-256; why identical errors on login; JWT can't be revoked before expiry (short access + refresh tokens).

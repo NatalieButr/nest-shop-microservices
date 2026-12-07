@@ -1,7 +1,9 @@
-import { EVENTS, EventPublisher, JwtPayload } from '@app/common';
+import { EVENTS, JwtPayload, OutboxService, UserRegisteredEvent } from '@app/common';
+import { FakeOutbox } from '@app/common/testing/fake-outbox';
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
+import { EntityManager } from 'typeorm';
 import { User } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
@@ -21,21 +23,25 @@ function makeUser(overrides: Partial<User> = {}): User {
 describe('AuthService', () => {
   let service: AuthService;
   let usersService: { findByEmail: jest.Mock; create: jest.Mock };
-  let events: { publish: jest.Mock };
+  let users: { rows: User[]; save: jest.Mock };
+  let outbox: FakeOutbox;
   const jwtService = new JwtService({ secret: JWT_SECRET, signOptions: { expiresIn: 3600 } });
 
   beforeEach(() => {
+    users = { rows: [], save: jest.fn(async (user: User) => (users.rows.push(user), user)) };
+    outbox = new FakeOutbox().register(User, users);
     usersService = {
       findByEmail: jest.fn(),
-      create: jest.fn((email: string, passwordHash: string) =>
-        Promise.resolve(makeUser({ email, passwordHash })),
-      ),
+      // Like the real UsersService.create: writes through the given transaction manager, if any.
+      create: jest.fn((email: string, passwordHash: string, manager?: EntityManager) => {
+        const user = makeUser({ email, passwordHash });
+        return manager ? manager.save(User, user) : users.save(user);
+      }),
     };
-    events = { publish: jest.fn().mockResolvedValue(undefined) };
     service = new AuthService(
       usersService as unknown as UsersService,
       jwtService,
-      events as unknown as EventPublisher,
+      outbox as unknown as OutboxService,
     );
   });
 
@@ -66,18 +72,38 @@ describe('AuthService', () => {
         service.register({ email: 'natalie@example.com', password: 'super-secret' }),
       ).rejects.toBeInstanceOf(ConflictException);
       expect(usersService.create).not.toHaveBeenCalled();
-      expect(events.publish).not.toHaveBeenCalled();
+      expect(outbox.stored).toEqual([]);
     });
 
-    it('publishes user.registered with userId and email', async () => {
+    it('stores user.registered in the outbox, matching the contract', async () => {
       usersService.findByEmail.mockResolvedValue(null);
 
       const user = await service.register({ email: 'natalie@example.com', password: 'super-secret' });
 
-      expect(events.publish).toHaveBeenCalledWith(
-        EVENTS.USER_REGISTERED,
-        expect.objectContaining({ userId: user.id, email: 'natalie@example.com' }),
-      );
+      expect(outbox.stored).toHaveLength(1);
+      const [payload] = outbox.storedEvents(EVENTS.USER_REGISTERED) as UserRegisteredEvent[];
+      expect(payload).toEqual({ userId: user.id, email: 'natalie@example.com', occurredAt: expect.any(String) });
+      expect(new Date(payload.occurredAt).toISOString()).toBe(payload.occurredAt);
+    });
+
+    it('saves the user and the event in one transaction (passes tx.manager to UsersService.create)', async () => {
+      usersService.findByEmail.mockResolvedValue(null);
+
+      await service.register({ email: 'natalie@example.com', password: 'super-secret' });
+
+      expect(outbox.transaction).toHaveBeenCalledTimes(1);
+      expect(outbox.writesOf(User)).toHaveLength(1);
+    });
+
+    it('rolls back the user when the event cannot be stored', async () => {
+      usersService.findByEmail.mockResolvedValue(null);
+      outbox.failNextPublish();
+
+      await expect(
+        service.register({ email: 'natalie@example.com', password: 'super-secret' }),
+      ).rejects.toThrow('outbox insert failed');
+      expect(users.rows).toEqual([]);
+      expect(outbox.stored).toEqual([]);
     });
 
     it('never returns the password hash', async () => {

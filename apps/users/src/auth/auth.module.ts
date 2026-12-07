@@ -1,4 +1,4 @@
-import { MessagingModule } from '@app/common';
+import { MessagingModule, OutboxModule } from '@app/common';
 import { Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
@@ -10,6 +10,7 @@ import { AuthService } from './auth.service';
   imports: [
     UsersModule,
     MessagingModule,
+    OutboxModule,
     JwtModule.registerAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) => ({

@@ -1,7 +1,8 @@
 import {
-  EventPublisher,
   EVENTS,
   OrderCreatedEvent,
+  OutboxService,
+  OutboxTransaction,
   PaymentFailedEvent,
   PaymentSucceededEvent,
 } from '@app/common';
@@ -16,46 +17,54 @@ export class PaymentsService {
   constructor(
     @InjectRepository(Payment) private readonly payments: Repository<Payment>,
     private readonly gateway: PaymentGateway,
-    private readonly events: EventPublisher,
+    private readonly outbox: OutboxService,
   ) {}
 
   async processOrder(event: OrderCreatedEvent): Promise<void> {
-    const chargeResult = await this.gateway.charge(event.userId, event.totalAmount);
+    // Redelivered order.created: the payment and its event were committed together, nothing to do.
+    if (await this.payments.existsBy({ orderId: event.orderId })) {
+      return;
+    }
+
+    // Outside the transaction: don't hold a DB connection while waiting for the network.
+    // orderId as idempotency key: the provider won't charge twice even if two consumers race here.
+    const chargeResult = await this.gateway.charge(event.userId, event.totalAmount, event.orderId);
     const base = { orderId: event.orderId, userId: event.userId, amount: event.totalAmount };
 
-    if (chargeResult.success) {
-      const payment = await this.payments.save(
-        this.payments.create({
-          ...base,
-          status: PaymentStatus.SUCCEEDED,
-          transactionId: chargeResult.transactionId,
-        }),
+    await this.outbox.transaction(async (tx) => {
+      const payment = await tx.manager.save(
+        Payment,
+        tx.manager.create(
+          Payment,
+          chargeResult.success
+            ? { ...base, status: PaymentStatus.SUCCEEDED, transactionId: chargeResult.transactionId }
+            : { ...base, status: PaymentStatus.FAILED, failureReason: chargeResult.reason },
+        ),
       );
 
-      await this.events.publish<PaymentSucceededEvent>(EVENTS.PAYMENT_SUCCEEDED, {
+      await this.publishResult(tx, payment);
+    });
+  }
+
+  private async publishResult(tx: OutboxTransaction, payment: Payment): Promise<void> {
+    const occurredAt = payment.createdAt.toISOString();
+
+    if (payment.status === PaymentStatus.SUCCEEDED) {
+      await tx.publish<PaymentSucceededEvent>(EVENTS.PAYMENT_SUCCEEDED, {
         paymentId: payment.id,
         orderId: payment.orderId,
         userId: payment.userId,
         amount: payment.amount,
-        occurredAt: new Date().toISOString(),
+        occurredAt,
       });
-
       return;
     }
 
-    await this.payments.save(
-      this.payments.create({
-        ...base,
-        status: PaymentStatus.FAILED,
-        failureReason: chargeResult.reason,
-      }),
-    );
-
-    await this.events.publish<PaymentFailedEvent>(EVENTS.PAYMENT_FAILED, {
-      orderId: event.orderId,
-      userId: event.userId,
-      reason: chargeResult.reason,
-      occurredAt: new Date().toISOString(),
+    await tx.publish<PaymentFailedEvent>(EVENTS.PAYMENT_FAILED, {
+      orderId: payment.orderId,
+      userId: payment.userId,
+      reason: payment.failureReason ?? 'Payment failed',
+      occurredAt,
     });
   }
 }

@@ -1,7 +1,7 @@
 import {
   AccessTokenResponse,
-  EventPublisher,
   LoginDto,
+  OutboxService,
   PublicUser,
   RegisterDto,
   UserRegisteredEvent,
@@ -17,7 +17,7 @@ export class AuthService {
   constructor(
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
-    private readonly events: EventPublisher,
+    private readonly outbox: OutboxService,
   ) {}
 
   async register(dto: RegisterDto): Promise<PublicUser> {
@@ -29,12 +29,17 @@ export class AuthService {
     }
 
     const passwordHash = await hash(dto.password, 10);
-    const user = await this.usersService.create(normalizedEmail, passwordHash);
 
-    await this.events.publish<UserRegisteredEvent>(EVENTS.USER_REGISTERED, {
-      userId: user.id,
-      email: user.email,
-      occurredAt: new Date().toISOString(),
+    const user = await this.outbox.transaction(async (tx) => {
+      const created = await this.usersService.create(normalizedEmail, passwordHash, tx.manager);
+
+      await tx.publish<UserRegisteredEvent>(EVENTS.USER_REGISTERED, {
+        userId: created.id,
+        email: created.email,
+        occurredAt: new Date().toISOString(),
+      });
+
+      return created;
     });
 
     return UsersService.toPublic(user);
