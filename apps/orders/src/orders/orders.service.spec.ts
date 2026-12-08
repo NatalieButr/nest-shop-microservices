@@ -11,7 +11,11 @@ import { OrdersService } from './orders.service';
 const ALICE = 'a1a1a1a1-0000-4000-8000-000000000001';
 const BOB = 'b2b2b2b2-0000-4000-8000-000000000002';
 
-const KEYBOARD: Product = { id: '11111111-1111-4111-8111-111111111111', name: 'Keyboard', price: 12900 };
+const KEYBOARD: Product = {
+  id: '11111111-1111-4111-8111-111111111111',
+  name: 'Keyboard',
+  price: 12900,
+};
 const MOUSE: Product = { id: '22222222-2222-4222-8222-222222222222', name: 'Mouse', price: 4950 };
 const UNKNOWN_PRODUCT = '99999999-9999-4999-8999-999999999999';
 
@@ -38,7 +42,9 @@ class InMemoryOrders {
   });
 
   findBy = jest.fn(async (where: Partial<Order>) => this.rows.filter((row) => matches(row, where)));
-  find = jest.fn(async (options: { where?: Partial<Order> } = {}) => this.findBy(options.where ?? {}));
+  find = jest.fn(async (options: { where?: Partial<Order> } = {}) =>
+    this.findBy(options.where ?? {}),
+  );
   findOneBy = jest.fn(async (where: Partial<Order>) => (await this.findBy(where))[0] ?? null);
   findOne = jest.fn(async (options: { where: Partial<Order> }) => this.findOneBy(options.where));
 
@@ -59,7 +65,7 @@ class InMemoryOrders {
       createdAt: new Date(),
       updatedAt: new Date(),
       ...overrides,
-    } as Order;
+    };
     this.rows.push(order);
     return order;
   }
@@ -78,7 +84,9 @@ describe('OrdersService', () => {
   beforeEach(() => {
     orders = new InMemoryOrders();
     products = {
-      findByIds: jest.fn(async (ids: string[]) => [KEYBOARD, MOUSE].filter((p) => ids.includes(p.id))),
+      findByIds: jest.fn(async (ids: string[]) =>
+        [KEYBOARD, MOUSE].filter((p) => ids.includes(p.id)),
+      ),
     };
     outbox = new FakeOutbox().register(Order, orders);
     service = new OrdersService(
@@ -97,7 +105,11 @@ describe('OrdersService', () => {
 
       expect(orders.rows).toHaveLength(1);
       expect(order).toEqual(
-        expect.objectContaining({ id: expect.any(String), userId: ALICE, status: OrderStatus.PENDING }),
+        expect.objectContaining({
+          id: expect.any(String),
+          userId: ALICE,
+          status: OrderStatus.PENDING,
+        }),
       );
     });
 
@@ -215,7 +227,9 @@ describe('OrdersService', () => {
     it("throws NotFoundException for someone else's order", async () => {
       const bobsOrder = await createFor(BOB);
 
-      await expect(service.findOneForUser(ALICE, bobsOrder.id)).rejects.toBeInstanceOf(NotFoundException);
+      await expect(service.findOneForUser(ALICE, bobsOrder.id)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
     });
 
     it("gives the same error for a missing order and someone else's order", async () => {

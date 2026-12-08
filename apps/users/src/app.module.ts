@@ -12,7 +12,8 @@ import { UsersModule } from './users/users.module';
     ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => postgresOptions((key) => config.get(key), USERS_DATABASE),
+      useFactory: (config: ConfigService) =>
+        postgresOptions((key) => config.get(key), USERS_DATABASE),
     }),
     UsersModule,
     AuthModule,

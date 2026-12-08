@@ -8,7 +8,10 @@ const OPTIONS = { maxRetries: 3, delayMs: 5000 };
 
 describe('decideOnFailure', () => {
   it('retries the first failure', () => {
-    expect(decideOnFailure(undefined, new Error('boom'), OPTIONS)).toEqual({ action: 'retry', retryCount: 1 });
+    expect(decideOnFailure(undefined, new Error('boom'), OPTIONS)).toEqual({
+      action: 'retry',
+      retryCount: 1,
+    });
   });
 
   it('retries while retries are left', () => {
@@ -26,11 +29,15 @@ describe('decideOnFailure', () => {
   });
 
   it('dead-letters a NonRetriableError right away', () => {
-    expect(decideOnFailure(undefined, new NonRetriableError('bad payload'), OPTIONS).action).toBe('dead-letter');
+    expect(decideOnFailure(undefined, new NonRetriableError('bad payload'), OPTIONS).action).toBe(
+      'dead-letter',
+    );
   });
 
   it('treats a garbage header as zero retries', () => {
-    expect(decideOnFailure({ [RETRY_COUNT_HEADER]: 'oops' }, new Error('boom'), OPTIONS).retryCount).toBe(1);
+    expect(
+      decideOnFailure({ [RETRY_COUNT_HEADER]: 'oops' }, new Error('boom'), OPTIONS).retryCount,
+    ).toBe(1);
   });
 });
 
@@ -39,7 +46,11 @@ describe('EventAckInterceptor', () => {
   let channel: { ack: jest.Mock; sendToQueue: jest.Mock };
   const message = {
     content: Buffer.from('{"pattern":"payment.succeeded","data":{}}'),
-    properties: { contentType: 'application/json', messageId: 'evt-1', headers: { [RETRY_COUNT_HEADER]: 1 } },
+    properties: {
+      contentType: 'application/json',
+      messageId: 'evt-1',
+      headers: { [RETRY_COUNT_HEADER]: 1 },
+    },
   };
 
   const rpcContext = (msg = message) =>
@@ -82,11 +93,18 @@ describe('EventAckInterceptor', () => {
   });
 
   it('sends the message to the DLQ when retries are exhausted', async () => {
-    const exhausted = { ...message, properties: { ...message.properties, headers: { [RETRY_COUNT_HEADER]: 3 } } };
+    const exhausted = {
+      ...message,
+      properties: { ...message.properties, headers: { [RETRY_COUNT_HEADER]: 3 } },
+    };
 
     await run(() => throwError(() => new Error('still down')), exhausted);
 
-    expect(channel.sendToQueue).toHaveBeenCalledWith('orders_queue.dlq', message.content, expect.anything());
+    expect(channel.sendToQueue).toHaveBeenCalledWith(
+      'orders_queue.dlq',
+      message.content,
+      expect.anything(),
+    );
     expect(channel.ack).toHaveBeenCalledTimes(1);
   });
 
@@ -97,7 +115,9 @@ describe('EventAckInterceptor', () => {
   it('passes HTTP requests through untouched', async () => {
     const http = { getType: () => 'http' } as unknown as ExecutionContext;
 
-    await expect(lastValueFrom(interceptor.intercept(http, { handle: () => of('ok') }))).resolves.toBe('ok');
+    await expect(
+      lastValueFrom(interceptor.intercept(http, { handle: () => of('ok') })),
+    ).resolves.toBe('ok');
     expect(channel.ack).not.toHaveBeenCalled();
   });
 });

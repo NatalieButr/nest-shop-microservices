@@ -12,7 +12,8 @@ import { ProductsModule } from './products/products.module';
     ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => postgresOptions((key) => config.get(key), ORDERS_DATABASE),
+      useFactory: (config: ConfigService) =>
+        postgresOptions((key) => config.get(key), ORDERS_DATABASE),
     }),
     ProductsModule,
     OrdersModule,

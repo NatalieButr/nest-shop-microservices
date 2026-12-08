@@ -8,7 +8,12 @@ import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Order, OrderItemEntity]), ProductsModule, MessagingModule, OutboxModule],
+  imports: [
+    TypeOrmModule.forFeature([Order, OrderItemEntity]),
+    ProductsModule,
+    MessagingModule,
+    OutboxModule,
+  ],
   controllers: [OrdersController, OrderPaymentsController],
   providers: [OrdersService],
 })

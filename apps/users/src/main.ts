@@ -1,12 +1,21 @@
+import { MIGRATE_FLAG, runMigrations } from '@app/common';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { USERS_DATABASE } from './database/database';
 
 async function bootstrap() {
+  if (process.argv.includes(MIGRATE_FLAG)) {
+    await runMigrations(USERS_DATABASE);
+    return;
+  }
+
   const app = await NestFactory.create(AppModule);
 
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  app.useGlobalPipes(
+    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+  );
   app.enableShutdownHooks();
 
   const port = app.get(ConfigService).get<number>('USERS_PORT', 3001);

@@ -1,14 +1,22 @@
-import { connectEventConsumer, QUEUES } from '@app/common';
+import { connectEventConsumer, MIGRATE_FLAG, QUEUES, runMigrations } from '@app/common';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { ORDERS_DATABASE } from './database/database';
 
 async function bootstrap() {
+  if (process.argv.includes(MIGRATE_FLAG)) {
+    await runMigrations(ORDERS_DATABASE);
+    return;
+  }
+
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
 
-  app.useGlobalPipes(new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }));
+  app.useGlobalPipes(
+    new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
+  );
   app.enableShutdownHooks();
 
   // Hybrid app: HTTP for the gateway + RabbitMQ consumer for payment.* events.

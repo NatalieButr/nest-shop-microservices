@@ -25,7 +25,10 @@ export class NotificationsEventsController {
   }
 
   @EventPattern(EVENTS.PAYMENT_SUCCEEDED)
-  onPaymentSucceeded(@Payload() event: PaymentSucceededEvent, @EventId() eventId: string): Promise<void> {
+  onPaymentSucceeded(
+    @Payload() event: PaymentSucceededEvent,
+    @EventId() eventId: string,
+  ): Promise<void> {
     return this.notifications.onPaymentSucceeded(event, eventId);
   }
 

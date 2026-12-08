@@ -11,7 +11,8 @@ import { NotificationsModule } from './notifications/notifications.module';
     ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => postgresOptions((key) => config.get(key), NOTIFICATIONS_DATABASE),
+      useFactory: (config: ConfigService) =>
+        postgresOptions((key) => config.get(key), NOTIFICATIONS_DATABASE),
     }),
     NotificationsModule,
   ],

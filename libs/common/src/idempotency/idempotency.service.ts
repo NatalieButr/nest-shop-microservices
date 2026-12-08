@@ -22,7 +22,10 @@ export class IdempotencyService {
   constructor(private readonly dataSource: DataSource) {}
 
   /** @returns true if the work ran, false if the event was already processed. */
-  async runOnce(eventId: string, work: (manager: EntityManager) => Promise<void>): Promise<boolean> {
+  async runOnce(
+    eventId: string,
+    work: (manager: EntityManager) => Promise<void>,
+  ): Promise<boolean> {
     try {
       await this.dataSource.transaction(async (manager) => {
         await manager.insert(ProcessedEvent, { eventId });

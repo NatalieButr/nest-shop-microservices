@@ -78,11 +78,18 @@ describe('AuthService', () => {
     it('stores user.registered in the outbox, matching the contract', async () => {
       usersService.findByEmail.mockResolvedValue(null);
 
-      const user = await service.register({ email: 'natalie@example.com', password: 'super-secret' });
+      const user = await service.register({
+        email: 'natalie@example.com',
+        password: 'super-secret',
+      });
 
       expect(outbox.stored).toHaveLength(1);
       const [payload] = outbox.storedEvents(EVENTS.USER_REGISTERED) as UserRegisteredEvent[];
-      expect(payload).toEqual({ userId: user.id, email: 'natalie@example.com', occurredAt: expect.any(String) });
+      expect(payload).toEqual({
+        userId: user.id,
+        email: 'natalie@example.com',
+        occurredAt: expect.any(String),
+      });
       expect(new Date(payload.occurredAt).toISOString()).toBe(payload.occurredAt);
     });
 
@@ -109,10 +116,15 @@ describe('AuthService', () => {
     it('never returns the password hash', async () => {
       usersService.findByEmail.mockResolvedValue(null);
 
-      const user = await service.register({ email: 'natalie@example.com', password: 'super-secret' });
+      const user = await service.register({
+        email: 'natalie@example.com',
+        password: 'super-secret',
+      });
 
       expect(user).not.toHaveProperty('passwordHash');
-      expect(user).toEqual(expect.objectContaining({ id: expect.any(String), email: 'natalie@example.com' }));
+      expect(user).toEqual(
+        expect.objectContaining({ id: expect.any(String), email: 'natalie@example.com' }),
+      );
     });
   });
 
@@ -121,7 +133,10 @@ describe('AuthService', () => {
       const user = makeUser({ passwordHash: await bcrypt.hash('super-secret', 4) });
       usersService.findByEmail.mockResolvedValue(user);
 
-      const { accessToken } = await service.login({ email: 'natalie@example.com', password: 'super-secret' });
+      const { accessToken } = await service.login({
+        email: 'natalie@example.com',
+        password: 'super-secret',
+      });
 
       const payload = await jwtService.verifyAsync<JwtPayload>(accessToken);
       expect(payload.sub).toBe(user.id);

@@ -49,13 +49,17 @@ export class FakeOutbox {
   }
 
   transaction = jest.fn(async <R>(work: (tx: unknown) => Promise<R>): Promise<R> => {
-    const snapshots = [...this.repositories.values()].map((repo) => ({ repo, rows: copy(repo.rows) }));
+    const snapshots = [...this.repositories.values()].map((repo) => ({
+      repo,
+      rows: copy(repo.rows),
+    }));
     const staged: StoredEvent[] = [];
     const stagedWrites: Array<{ target: Target; entity: unknown }> = [];
 
     const repoFor = (target: Target): FakeRepository => {
       const repo = this.repositories.get(target);
-      if (!repo) throw new Error(`FakeOutbox: no fake repository registered for ${target?.name ?? target}`);
+      if (!repo)
+        throw new Error(`FakeOutbox: no fake repository registered for ${target?.name ?? target}`);
       return repo;
     };
     const targetOf = (args: unknown[]): [Target, unknown] => {
@@ -63,19 +67,22 @@ export class FakeOutbox {
       if (this.repositories.size === 1) return [[...this.repositories.keys()][0], args[0]];
       throw new Error('FakeOutbox: pass the entity class, e.g. tx.manager.save(Order, data)');
     };
-    const write = (method: 'save' | 'insert') => async (...args: unknown[]) => {
-      const [target, entity] = targetOf(args);
-      const repo = repoFor(target);
-      const fn = (method === 'insert' && repo.insert) || repo.save;
-      const result = await fn(entity as never);
-      stagedWrites.push({ target, entity: method === 'save' ? result : entity });
-      return result;
-    };
+    const write =
+      (method: 'save' | 'insert') =>
+      async (...args: unknown[]) => {
+        const [target, entity] = targetOf(args);
+        const repo = repoFor(target);
+        const fn = (method === 'insert' && repo.insert) || repo.save;
+        const result = await fn(entity as never);
+        stagedWrites.push({ target, entity: method === 'save' ? result : entity });
+        return result;
+      };
 
     const manager = {
       save: write('save'),
       insert: write('insert'),
-      create: (target: Target, data: unknown) => repoFor(target).create?.(data as never) ?? { ...(data as object) },
+      create: (target: Target, data: unknown) =>
+        repoFor(target).create?.(data as never) ?? { ...(data as object) },
       getRepository: (target: Target) =>
         new Proxy(repoFor(target), {
           get: (repo, prop) =>

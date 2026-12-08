@@ -2,7 +2,7 @@
 
 A mini e-commerce backend built as a set of **NestJS microservices** that talk to each other via **REST** (through an API Gateway) and **asynchronous events** (RabbitMQ). Each service owns its own PostgreSQL database.
 
-> Learning / portfolio project: the goal is to show real-world microservice patterns — API Gateway, database per service, event-driven communication, choreography-based saga, idempotent consumers, retries and dead-letter queues.
+> Learning / portfolio project: the goal is to show real-world microservice patterns — API Gateway, database per service, event-driven communication, choreography-based saga, transactional outbox, idempotent consumers, retries and dead-letter queues, schema migrations.
 
 ## Architecture
 
@@ -18,6 +18,7 @@ flowchart TB
     Users --- UDB[(users_db)]
     Orders --- ODB[(orders_db)]
     Payments --- PDB[(payments_db)]
+    Notifications --- NDB[(notifications_db)]
 ```
 
 ### Order flow (choreography saga)
@@ -27,15 +28,23 @@ flowchart TB
 3. orders-service consumes the payment result and moves the order to `PAID` or `CANCELLED`.
 4. notifications-service sends an email for each of these events.
 
+### Reliability
+
+- **Transactional outbox.** Services never publish to RabbitMQ directly: business data and the event are written in one DB transaction (`outbox` table), and a relay publishes pending rows (`FOR UPDATE SKIP LOCKED`). If RabbitMQ is down, requests still succeed and events are delivered later.
+- **At-least-once delivery, idempotent consumers.** The outbox row id travels as the AMQP `messageId`. Consumers deduplicate by a natural key (one payment per order, conditional status update) or by a `processed_events` table.
+- **Retries and DLQ.** Manual ack: a failed message goes to `<queue>.retry` with a per-message TTL and comes back to the queue; after `EVENT_MAX_RETRIES` it lands in `<queue>.dlq`.
+- **Topic exchange `events`.** One queue per consuming service, so replicas of a service share work (competing consumers).
+- **Migrations.** `synchronize` is off; each service owns its TypeORM migrations, applied on startup (`DB_MIGRATIONS_RUN`).
+
 ## Tech stack
 
 | Area | Tools |
 |---|---|
 | Framework | NestJS 11, TypeScript |
-| Messaging | RabbitMQ (`@nestjs/microservices`, RMQ transport) |
-| Database | PostgreSQL 17, one DB per service |
-| Infra | Docker, Docker Compose |
-| Testing | Jest |
+| Messaging | RabbitMQ (topic exchange, `amqp-connection-manager`, `@nestjs/microservices` RMQ consumers) |
+| Database | PostgreSQL 17, one DB per service, TypeORM with migrations |
+| Infra | Docker (multi-stage, non-root), Docker Compose (healthchecks, migration jobs) |
+| Quality | Jest, ESLint (typescript-eslint, type-checked), Prettier |
 
 ## Project structure
 
@@ -47,17 +56,37 @@ apps/
   payments/           # mock payment provider, consumes order.created, publishes payment.*
   notifications/      # emails (Mailtrap) for every event, local projection of user contacts
 libs/
-  common/             # event names, contracts, shared DTOs, EventPublisher
+  common/             # event names and contracts, shared DTOs, messaging (publisher, ack/retry),
+                      # outbox, idempotency, shared DB options
+  <service>/src/database/
+    database.ts       # entities + migration classes of the service
+    migrations/       # TypeORM migrations
 docker/
   postgres/init.sql   # creates a database per service
+scripts/
+  migration.js        # TypeORM CLI wrapper: npm run migration -- <service> <command>
 ```
 
 ## Getting started
 
+### Everything in Docker
+
+```bash
+cp .env.example .env      # set JWT_SECRET
+npm run stack:up          # builds images, runs migrations, starts all services
+curl localhost:3000/api/health
+npm run stack:logs
+npm run stack:down
+```
+
+One multi-stage `Dockerfile` builds any service (`--build-arg SERVICE=orders`): webpack bundle + production `node_modules`, runs as a non-root user. Migrations run in one-shot `<service>-migrate` jobs (`node main.js --migrate`); services start only after their job succeeds and never migrate themselves (`DB_MIGRATIONS_RUN=false`). Only the gateway is published to the host. If port 3000 is busy: `GATEWAY_PUBLISHED_PORT=3100 npm run stack:up`.
+
+### Local development
+
 ```bash
 cp .env.example .env
 npm install
-npm run infra:up          # PostgreSQL + RabbitMQ
+npm run infra:up          # PostgreSQL + RabbitMQ only
 npm run start:users       # http://localhost:3001/health
 npm run start:orders      # http://localhost:3002/health
 npm run start:payments    # http://localhost:3003/health
@@ -85,6 +114,20 @@ curl -X POST localhost:3000/api/orders -H "Authorization: Bearer <accessToken>" 
 
 RabbitMQ management UI: http://localhost:15672 (login `shop` / `shop`).
 
+## Development
+
+```bash
+npm test               # unit tests
+npm run lint           # ESLint
+npm run format:check   # Prettier
+npm run build:all      # build every service
+
+# Migrations: change an entity, then generate, review the SQL and register the class in database.ts
+npm run migration -- orders generate AddSomething
+npm run migration -- orders run      # also: create | revert | show
+npm run migration -- orders check    # fails if entities and the DB schema differ
+```
+
 ## Roadmap
 
 - [x] Step 1 — monorepo skeleton, Docker infrastructure, API Gateway health check
@@ -92,6 +135,6 @@ RabbitMQ management UI: http://localhost:15672 (login `shop` / `shop`).
 - [x] Step 3 — orders-service + `order.created` event
 - [x] Step 4 — payments-service (mock) + saga
 - [x] Step 5 — notifications-service (emails)
-- [ ] Step 6 — reliability: idempotency, retries, dead-letter queue
-- [ ] Step 7 — Dockerfiles for services, full `docker compose up`
+- [x] Step 6 — reliability: retries and DLQ, idempotent consumers, transactional outbox, migrations
+- [x] Step 7 — Dockerfile for services, full `docker compose up` with migration jobs
 - [ ] Step 8 — tests, GitHub Actions CI

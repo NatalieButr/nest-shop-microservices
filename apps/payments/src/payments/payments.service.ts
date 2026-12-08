@@ -37,7 +37,11 @@ export class PaymentsService {
         tx.manager.create(
           Payment,
           chargeResult.success
-            ? { ...base, status: PaymentStatus.SUCCEEDED, transactionId: chargeResult.transactionId }
+            ? {
+                ...base,
+                status: PaymentStatus.SUCCEEDED,
+                transactionId: chargeResult.transactionId,
+              }
             : { ...base, status: PaymentStatus.FAILED, failureReason: chargeResult.reason },
         ),
       );

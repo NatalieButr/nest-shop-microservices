@@ -68,16 +68,22 @@ class InMemoryContacts {
 
   insert = jest.fn(async (entity: Partial<UserContact>) => {
     if (this.rows.has(entity.userId!)) {
-      throw Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' });
+      throw Object.assign(new Error('duplicate key value violates unique constraint'), {
+        code: '23505',
+      });
     }
     this.put(entity);
     return { identifiers: [], generatedMaps: [], raw: [] };
   });
 
   findOneBy = jest.fn(async (where: Partial<UserContact>) => this.rows.get(where.userId!) ?? null);
-  findOne = jest.fn(async (options: { where: Partial<UserContact> }) => this.findOneBy(options.where));
+  findOne = jest.fn(async (options: { where: Partial<UserContact> }) =>
+    this.findOneBy(options.where),
+  );
   existsBy = jest.fn(async (where: Partial<UserContact>) => this.rows.has(where.userId!));
-  exists = jest.fn(async (options: { where: Partial<UserContact> }) => this.existsBy(options.where));
+  exists = jest.fn(async (options: { where: Partial<UserContact> }) =>
+    this.existsBy(options.where),
+  );
 
   private put(entity: Partial<UserContact>): UserContact {
     const contact = { ...this.rows.get(entity.userId!), ...entity } as UserContact;
@@ -150,33 +156,53 @@ describe('NotificationsService', () => {
       await service.onOrderCreated(orderCreated(), 'evt-order');
 
       expect(mailer.send).toHaveBeenCalledTimes(1);
-      expect(mailer.send).toHaveBeenCalledWith('alice@example.com', orderCreatedEmail(orderCreated()));
+      expect(mailer.send).toHaveBeenCalledWith(
+        'alice@example.com',
+        orderCreatedEmail(orderCreated()),
+      );
     });
 
     it('payment.succeeded → "order paid" email', async () => {
       await service.onPaymentSucceeded(paymentSucceeded(), 'evt-paid');
 
-      expect(mailer.send).toHaveBeenCalledWith('alice@example.com', paymentSucceededEmail(paymentSucceeded()));
+      expect(mailer.send).toHaveBeenCalledWith(
+        'alice@example.com',
+        paymentSucceededEmail(paymentSucceeded()),
+      );
     });
 
     it('payment.failed → "order cancelled" email with the reason', async () => {
       await service.onPaymentFailed(paymentFailed(), 'evt-failed');
 
-      expect(mailer.send).toHaveBeenCalledWith('alice@example.com', paymentFailedEmail(paymentFailed()));
+      expect(mailer.send).toHaveBeenCalledWith(
+        'alice@example.com',
+        paymentFailedEmail(paymentFailed()),
+      );
     });
 
     it('lets mailer errors propagate, so the message can be retried later', async () => {
       mailer.send.mockRejectedValueOnce(new Error('SMTP timeout'));
 
-      await expect(service.onOrderCreated(orderCreated(), 'evt-order')).rejects.toThrow('SMTP timeout');
+      await expect(service.onOrderCreated(orderCreated(), 'evt-order')).rejects.toThrow(
+        'SMTP timeout',
+      );
     });
   });
 
   describe('unknown user (registered before notifications existed)', () => {
     it.each([
-      ['order.created', (s: NotificationsService) => s.onOrderCreated(orderCreated(STRANGER), 'evt-1')],
-      ['payment.succeeded', (s: NotificationsService) => s.onPaymentSucceeded(paymentSucceeded(STRANGER), 'evt-2')],
-      ['payment.failed', (s: NotificationsService) => s.onPaymentFailed(paymentFailed(STRANGER), 'evt-3')],
+      [
+        'order.created',
+        (s: NotificationsService) => s.onOrderCreated(orderCreated(STRANGER), 'evt-1'),
+      ],
+      [
+        'payment.succeeded',
+        (s: NotificationsService) => s.onPaymentSucceeded(paymentSucceeded(STRANGER), 'evt-2'),
+      ],
+      [
+        'payment.failed',
+        (s: NotificationsService) => s.onPaymentFailed(paymentFailed(STRANGER), 'evt-3'),
+      ],
     ])('%s: sends nothing and does not throw', async (_name, handle) => {
       await expect(handle(service)).resolves.toBeUndefined();
       expect(mailer.send).not.toHaveBeenCalled();
@@ -190,9 +216,18 @@ describe('NotificationsService', () => {
     });
 
     it.each([
-      ['order.created', (s: NotificationsService, id: string) => s.onOrderCreated(orderCreated(), id)],
-      ['payment.succeeded', (s: NotificationsService, id: string) => s.onPaymentSucceeded(paymentSucceeded(), id)],
-      ['payment.failed', (s: NotificationsService, id: string) => s.onPaymentFailed(paymentFailed(), id)],
+      [
+        'order.created',
+        (s: NotificationsService, id: string) => s.onOrderCreated(orderCreated(), id),
+      ],
+      [
+        'payment.succeeded',
+        (s: NotificationsService, id: string) => s.onPaymentSucceeded(paymentSucceeded(), id),
+      ],
+      [
+        'payment.failed',
+        (s: NotificationsService, id: string) => s.onPaymentFailed(paymentFailed(), id),
+      ],
     ])('%s: a redelivered event (same eventId) sends one email', async (_name, handle) => {
       await handle(service, 'evt-42');
       await handle(service, 'evt-42');

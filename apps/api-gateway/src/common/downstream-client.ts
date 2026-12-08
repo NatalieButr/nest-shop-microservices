@@ -30,7 +30,10 @@ export abstract class DownstreamClient {
       return response.data;
     } catch (error) {
       if (isAxiosError(error) && error.response) {
-        throw new HttpException(error.response.data as Record<string, unknown>, error.response.status);
+        throw new HttpException(
+          error.response.data as Record<string, unknown>,
+          error.response.status,
+        );
       }
       this.logger.error(`${this.serviceName} request failed: ${method} ${path}`, error as Error);
       throw new ServiceUnavailableException(`${this.serviceName} is unavailable`);

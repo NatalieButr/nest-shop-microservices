@@ -1,7 +1,48 @@
+# Infrastructure only (local development with `npm run start:*`):  npm run infra:up
+# Whole system in containers:                                      npm run stack:up
+#
+# Inside the compose network services reach each other by service name (postgres, rabbitmq, users...),
+# so the localhost addresses from .env are overridden below. Only the gateway is published to the host.
+
+x-app: &app
+  build: &app-build
+    context: .
+  init: true # tiny init as PID 1: forwards signals, reaps zombies
+  restart: unless-stopped
+  env_file: .env # cp .env.example .env
+  environment: &app-env
+    NODE_ENV: production
+    POSTGRES_HOST: postgres
+    POSTGRES_PORT: 5432
+    RABBITMQ_URL: amqp://${RABBITMQ_USER:-shop}:${RABBITMQ_PASSWORD:-shop}@rabbitmq:5672
+    # Migrations run once in the *-migrate jobs, never in (possibly several) replicas.
+    DB_MIGRATIONS_RUN: 'false'
+  depends_on: &app-deps
+    postgres:
+      condition: service_healthy
+    rabbitmq:
+      condition: service_healthy
+
+# One-shot job: applies pending migrations, exits 0, and only then the service starts.
+x-migrate: &migrate
+  <<: *app
+  restart: 'no'
+  command: ['node', 'main.js', '--migrate']
+  depends_on:
+    postgres:
+      condition: service_healthy
+
+x-healthcheck: &healthcheck
+  interval: 10s
+  timeout: 3s
+  retries: 5
+  start_period: 20s
+
 services:
   postgres:
     image: postgres:17-alpine
     container_name: shop-postgres
+    restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-shop}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shop}
@@ -21,6 +62,7 @@ services:
   rabbitmq:
     image: rabbitmq:4-management-alpine
     container_name: shop-rabbitmq
+    restart: unless-stopped
     environment:
       # Пользователь guest по умолчанию пускает только с localhost внутри контейнера,
       # поэтому заводим своего
@@ -36,6 +78,98 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
+
+  # --- migrations ---
+
+  users-migrate:
+    <<: *migrate
+    image: nest-shop/users
+    build: { <<: *app-build, args: { SERVICE: users } }
+
+  orders-migrate:
+    <<: *migrate
+    image: nest-shop/orders
+    build: { <<: *app-build, args: { SERVICE: orders } }
+
+  payments-migrate:
+    <<: *migrate
+    image: nest-shop/payments
+    build: { <<: *app-build, args: { SERVICE: payments } }
+
+  notifications-migrate:
+    <<: *migrate
+    image: nest-shop/notifications
+    build: { <<: *app-build, args: { SERVICE: notifications } }
+
+  # --- services ---
+
+  users:
+    <<: *app
+    image: nest-shop/users
+    build: { <<: *app-build, args: { SERVICE: users } }
+    depends_on:
+      <<: *app-deps
+      users-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *healthcheck
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3001/health']
+
+  orders:
+    <<: *app
+    image: nest-shop/orders
+    build: { <<: *app-build, args: { SERVICE: orders } }
+    depends_on:
+      <<: *app-deps
+      orders-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *healthcheck
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3002/health']
+
+  payments:
+    <<: *app
+    image: nest-shop/payments
+    build: { <<: *app-build, args: { SERVICE: payments } }
+    depends_on:
+      <<: *app-deps
+      payments-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *healthcheck
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3003/health']
+
+  notifications:
+    <<: *app
+    image: nest-shop/notifications
+    build: { <<: *app-build, args: { SERVICE: notifications } }
+    depends_on:
+      <<: *app-deps
+      notifications-migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      <<: *healthcheck
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3004/health']
+
+  api-gateway:
+    <<: *app
+    image: nest-shop/api-gateway
+    build: { <<: *app-build, args: { SERVICE: api-gateway } }
+    environment:
+      <<: *app-env
+      USERS_SERVICE_URL: http://users:3001
+      ORDERS_SERVICE_URL: http://orders:3002
+    ports:
+      # Another port if 3000 is taken by a locally running gateway: GATEWAY_PUBLISHED_PORT=3100
+      - '${GATEWAY_PUBLISHED_PORT:-3000}:3000'
+    depends_on:
+      users:
+        condition: service_healthy
+      orders:
+        condition: service_healthy
+    healthcheck:
+      <<: *healthcheck
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/health']
 
 volumes:
   postgres_data:

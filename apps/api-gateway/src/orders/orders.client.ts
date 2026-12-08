@@ -7,7 +7,11 @@ import { DownstreamClient } from '../common/downstream-client';
 @Injectable()
 export class OrdersClient extends DownstreamClient {
   constructor(http: HttpService, config: ConfigService) {
-    super(http, config.get<string>('ORDERS_SERVICE_URL', 'http://localhost:3002'), 'orders-service');
+    super(
+      http,
+      config.get<string>('ORDERS_SERVICE_URL', 'http://localhost:3002'),
+      'orders-service',
+    );
   }
 
   findProducts() {

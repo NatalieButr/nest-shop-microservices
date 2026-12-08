@@ -5,7 +5,12 @@ import { connect } from 'amqplib';
 import { ConsumerQueue, QUEUE_BINDINGS } from '../constants/queues';
 import { EVENTS_EXCHANGE } from '../constants/events';
 import { EventAckInterceptor } from './event-ack.interceptor';
-import { deadLetterQueueName, DEFAULT_RETRY_OPTIONS, RetryOptions, retryQueueName } from './retry-policy';
+import {
+  deadLetterQueueName,
+  DEFAULT_RETRY_OPTIONS,
+  RetryOptions,
+  retryQueueName,
+} from './retry-policy';
 
 /**
  * RMQ transport options for a service that consumes events.
@@ -63,7 +68,10 @@ export async function assertRetryTopology(url: string, queue: string): Promise<v
  * builds the handlers immediately, so interceptors added to the microservice afterwards are ignored.
  * For HTTP requests EventAckInterceptor is a pass-through.
  */
-export async function connectEventConsumer(app: INestApplication, queue: ConsumerQueue): Promise<void> {
+export async function connectEventConsumer(
+  app: INestApplication,
+  queue: ConsumerQueue,
+): Promise<void> {
   const config = app.get(ConfigService);
   const url = config.getOrThrow<string>('RABBITMQ_URL');
   const options: RetryOptions = {

@@ -44,6 +44,7 @@ docker/postgres/init.sql  creates users_db, orders_db, payments_db, notification
 - **Reliability (6a):** `noAck: false`, `prefetchCount: 10`. `EventAckInterceptor` acks on success; on failure copies the message to `<queue>.retry` (per-message `expiration` = `EVENT_RETRY_DELAY_MS`, dead-letters back to `<queue>` via the default exchange) with `x-retry-count`/`x-last-error` headers, after `EVENT_MAX_RETRIES` to `<queue>.dlq`, then acks the original. Throw `NonRetriableError` to skip retries. Copy + ack is not atomic → handlers must be idempotent.
 - **Idempotency (6b):** `EventPublisher.publish(event, data, eventId?)` puts the eventId into AMQP `messageId`; retries keep it. Handlers read it with `@EventId()` (missing id → `NonRetriableError` → DLQ). Two strategies: **natural key** (payments: one payment per `orderId` + provider idempotency key; orders: conditional `UPDATE`) and **dedup table** (`IdempotencyModule` → `processed_events`, `IdempotencyService.runOnce(eventId, work)` inserts the marker and runs `work` in one transaction).
 - **Transactional Outbox (6c):** users/orders/payments never publish to RabbitMQ directly. `OutboxService.transaction(async (tx) => …)` runs one DB transaction: business writes only via `tx.manager`, events via `tx.publish` (INSERT into the service's `outbox` table). `OutboxRelay` (poll `OUTBOX_POLL_MS` + `kick()` after commit) picks rows with `FOR UPDATE SKIP LOCKED`, publishes with the row id as eventId, sets `published_at`; on failure bumps `attempts`/`last_error` and stops the batch (keeps order). At-least-once → consumers stay idempotent (6b). External calls (payment provider) stay outside the transaction. `UsersService.create(..., manager?)` accepts the tx manager. Specs use `FakeOutbox` (`@app/common/testing/fake-outbox`, specs only) with rollback semantics.
+- **Docker (7):** one root `Dockerfile` for all services (`--build-arg SERVICE=<name>`): deps → `nest build` → prod-only `node_modules` → runtime `node:22-alpine`, `USER node`, `CMD node main.js`. Webpack keeps node_modules external, so the runtime needs prod deps. `docker-compose.yml`: infra + per-service `<svc>-migrate` one-shot jobs (`node main.js --migrate` → `runMigrations()` from `@app/common`, exits) + services with `DB_MIGRATIONS_RUN=false`, `depends_on: service_completed_successfully`, wget healthchecks on `/health`, `restart: unless-stopped`, `init: true`. Env: `env_file: .env`, then network addresses overridden (`postgres`, `rabbitmq`, `http://users:3001`). Only the gateway is published (`GATEWAY_PUBLISHED_PORT`, default 3000). Compose here is v2.20: `env_file` entries must be plain strings (no `required:`).
 - Gotcha: RabbitMQ queue arguments are immutable — re-declaring a queue with different `x-*` args fails with `PRECONDITION_FAILED` and crashes the service. That's why the retry delay is per-message `expiration`, not queue `x-message-ttl`. Changing args of an existing queue = delete it (when empty) or use a RabbitMQ policy.
 - Gotcha: `connectMicroservice()` registers handlers immediately, so interceptors must be set on the app **before** it, with `inheritAppConfig: true` (Nest warns "Cannot apply global interceptors" otherwise).
 - **Auth:** stateless JWT, shared `JWT_SECRET`. users-service signs (`{ sub: userId, email }`), gateway verifies in `JwtAuthGuard`; `@CurrentUser()` reads the payload.
@@ -64,10 +65,12 @@ docker/postgres/init.sql  creates users_db, orders_db, payments_db, notification
 ```bash
 cp .env.example .env          # then fill JWT_SECRET
 npm install
-npm run infra:up              # PostgreSQL + RabbitMQ (UI: http://localhost:15672, shop/shop)
+npm run infra:up              # PostgreSQL + RabbitMQ only (UI: http://localhost:15672, shop/shop)
+npm run stack:up              # everything in Docker (build, migrate, start); stack:logs, stack:down
 npm run start:users
 npm run start:gateway
 npm test                      # jest, all *.spec.ts in apps/ and libs/
+npm run lint                  # ESLint (flat config, type-checked); npm run format:check for Prettier
 npm run build:all
 npm run migration -- orders generate AddSomething   # also: create | run | revert | show | check
 ```
@@ -79,12 +82,12 @@ npm run migration -- orders generate AddSomething   # also: create | run | rever
 - [x] Step 3 — orders-service: create order, publish `order.created`; bind queues to the exchange (Natalie wrote `OrdersService`)
 - [x] Step 4 — payments-service (mock) + saga, orders reacts to payment results (Natalie wrote `PaymentsService.processOrder`, `OrdersService.markPaid/cancel`)
 - [x] Step 5 — notifications-service (emails via Mailtrap — Natalie has used it before); Natalie wrote `NotificationsService`
-- [ ] Step 6 — reliability, in parts:
+- [x] Step 6 — reliability, in parts:
   - [x] 6a — manual ack, retries via retry queue + TTL, dead-letter queue
   - [x] 6b — idempotent consumers: eventId in `messageId`, `processed_events` + `runOnce`, provider idempotency key (Natalie wrote `PaymentsService.processOrder` idempotency and `NotificationsService` dedup)
   - [x] 6c — Transactional Outbox (Natalie converted `AuthService.register`, `OrdersService.create`; verified live with RabbitMQ stopped: events wait in `outbox`, delivered after restart)
   - [x] 6d — TypeORM migrations instead of `synchronize` (Init per service, baseline of existing dev DBs, `npm run migration`)
-- [ ] Step 7 — Dockerfiles for services, full `docker compose up`
+- [x] Step 7 — Dockerfile for services, full `docker compose up` (migration jobs, healthchecks)
 - [ ] Step 8 — tests, GitHub Actions CI
 - [ ] Possible later — deploy to AWS: first EC2 + docker compose via GitHub Actions, then optionally ECS Fargate + RDS + Amazon MQ with Terraform (destroy after demo; watch costs)
 

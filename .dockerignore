@@ -1,0 +1,16 @@
+# Keep the build context small and secrets out of images.
+node_modules
+dist
+coverage
+.git
+.idea
+.vscode
+.env
+.env.*
+!.env.example
+*.log
+**/*.spec.ts
+scripts
+docker
+README.md
+CLAUDE.md

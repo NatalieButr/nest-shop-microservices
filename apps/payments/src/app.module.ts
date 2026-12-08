@@ -11,7 +11,8 @@ import { PaymentsModule } from './payments/payments.module';
     ConfigModule.forRoot({ isGlobal: true }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => postgresOptions((key) => config.get(key), PAYMENTS_DATABASE),
+      useFactory: (config: ConfigService) =>
+        postgresOptions((key) => config.get(key), PAYMENTS_DATABASE),
     }),
     PaymentsModule,
   ],

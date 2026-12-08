@@ -5,7 +5,7 @@ import {
   PaymentSucceededEvent,
   UserRegisteredEvent,
 } from '@app/common';
-import { Injectable, Logger, NotImplementedException } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { UserContact } from '../contacts/user-contact.entity';
@@ -51,21 +51,18 @@ export class NotificationsService {
     await this.mailer.send(event.email, welcomeEmail(event));
   }
 
-  // TODO(Natalie): step 6b — send at most once per eventId (see the idempotency tests).
   async onOrderCreated(event: OrderCreatedEvent, eventId: string): Promise<void> {
     await this.idempotency.runOnce(eventId, () =>
       this.notify(event.userId, orderCreatedEmail(event)),
     );
   }
 
-  // TODO(Natalie): step 6b — send at most once per eventId (see the idempotency tests).
   async onPaymentSucceeded(event: PaymentSucceededEvent, eventId: string): Promise<void> {
     await this.idempotency.runOnce(eventId, () =>
       this.notify(event.userId, paymentSucceededEmail(event)),
     );
   }
 
-  // TODO(Natalie): step 6b — send at most once per eventId (see the idempotency tests).
   async onPaymentFailed(event: PaymentFailedEvent, eventId: string): Promise<void> {
     await this.idempotency.runOnce(eventId, () =>
       this.notify(event.userId, paymentFailedEmail(event)),

@@ -1,10 +1,16 @@
-import { connectEventConsumer, QUEUES } from '@app/common';
+import { connectEventConsumer, MIGRATE_FLAG, QUEUES, runMigrations } from '@app/common';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { PAYMENTS_DATABASE } from './database/database';
 
 async function bootstrap() {
+  if (process.argv.includes(MIGRATE_FLAG)) {
+    await runMigrations(PAYMENTS_DATABASE);
+    return;
+  }
+
   const app = await NestFactory.create(AppModule);
   const config = app.get(ConfigService);
 

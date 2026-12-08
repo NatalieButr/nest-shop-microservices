@@ -16,6 +16,7 @@ export class OutboxMessage {
 
   @Column({ type: 'jsonb' })
   // any, not unknown: TypeORM's insert() typing rejects Record<string, unknown>
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   payload: Record<string, any>;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })

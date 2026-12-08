@@ -33,15 +33,21 @@ class InMemoryPayments {
     payment.createdAt ??= new Date();
     // Like the unique index on order_id.
     if (this.rows.some((row) => row !== payment && row.orderId === payment.orderId)) {
-      throw Object.assign(new Error('duplicate key value violates unique constraint'), { code: '23505' });
+      throw Object.assign(new Error('duplicate key value violates unique constraint'), {
+        code: '23505',
+      });
     }
     if (!this.rows.includes(payment)) this.rows.push(payment);
     return payment;
   });
 
-  findOneBy = jest.fn(async (where: Partial<Payment>) => this.rows.find((row) => matches(row, where)) ?? null);
+  findOneBy = jest.fn(
+    async (where: Partial<Payment>) => this.rows.find((row) => matches(row, where)) ?? null,
+  );
   findOne = jest.fn(async (options: { where: Partial<Payment> }) => this.findOneBy(options.where));
-  existsBy = jest.fn(async (where: Partial<Payment>) => this.rows.some((row) => matches(row, where)));
+  existsBy = jest.fn(async (where: Partial<Payment>) =>
+    this.rows.some((row) => matches(row, where)),
+  );
 
   seed(overrides: Partial<Payment>): Payment {
     const payment = {
@@ -54,7 +60,7 @@ class InMemoryPayments {
       failureReason: null,
       createdAt: new Date(),
       ...overrides,
-    } as Payment;
+    };
     this.rows.push(payment);
     return payment;
   }
@@ -72,7 +78,9 @@ describe('PaymentsService', () => {
 
   beforeEach(() => {
     payments = new InMemoryPayments();
-    gateway = { charge: jest.fn().mockResolvedValue({ success: true, transactionId: 'mock_tx_1' }) };
+    gateway = {
+      charge: jest.fn().mockResolvedValue({ success: true, transactionId: 'mock_tx_1' }),
+    };
     outbox = new FakeOutbox().register(Payment, payments);
     service = new PaymentsService(
       payments as unknown as Repository<Payment>,
@@ -81,7 +89,8 @@ describe('PaymentsService', () => {
     );
   });
 
-  const decline = () => gateway.charge.mockResolvedValue({ success: false, reason: 'Card declined' });
+  const decline = () =>
+    gateway.charge.mockResolvedValue({ success: false, reason: 'Card declined' });
 
   it("charges the order's totalAmount for its user", async () => {
     await service.processOrder(ORDER_CREATED);
@@ -190,7 +199,11 @@ describe('PaymentsService', () => {
     it('uses orderId as the idempotency key for the provider', async () => {
       await service.processOrder(ORDER_CREATED);
 
-      expect(gateway.charge).toHaveBeenCalledWith(ORDER_CREATED.userId, 9900, ORDER_CREATED.orderId);
+      expect(gateway.charge).toHaveBeenCalledWith(
+        ORDER_CREATED.userId,
+        9900,
+        ORDER_CREATED.orderId,
+      );
     });
 
     it('does not charge again when the order already has a payment', async () => {
@@ -211,7 +224,11 @@ describe('PaymentsService', () => {
     });
 
     it('stores no new event for an existing failed payment either', async () => {
-      payments.seed({ status: PaymentStatus.FAILED, transactionId: null, failureReason: 'Card declined' });
+      payments.seed({
+        status: PaymentStatus.FAILED,
+        transactionId: null,
+        failureReason: 'Card declined',
+      });
 
       await service.processOrder(ORDER_CREATED);
 

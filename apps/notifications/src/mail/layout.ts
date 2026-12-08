@@ -57,7 +57,10 @@ export function summary(rows: Array<[label: string, value: string]>): string {
 }
 
 /** Order lines with a total row. Values are already formatted/escaped by the caller. */
-export function itemsTable(lines: Array<{ label: string; qty: number; amount: string }>, total: string): string {
+export function itemsTable(
+  lines: Array<{ label: string; qty: number; amount: string }>,
+  total: string,
+): string {
   const head = `<tr><th align="left" style="padding:8px 0;font-size:12px;font-weight:600;color:${COLORS.muted};text-transform:uppercase;letter-spacing:0.04em;border-bottom:1px solid ${COLORS.border};">Item</th><th align="center" style="padding:8px 0;font-size:12px;font-weight:600;color:${COLORS.muted};text-transform:uppercase;letter-spacing:0.04em;border-bottom:1px solid ${COLORS.border};">Qty</th><th align="right" style="padding:8px 0;font-size:12px;font-weight:600;color:${COLORS.muted};text-transform:uppercase;letter-spacing:0.04em;border-bottom:1px solid ${COLORS.border};">Amount</th></tr>`;
   const body = lines
     .map(
@@ -73,7 +76,12 @@ export function itemsTable(lines: Array<{ label: string; qty: number; amount: st
  * Full document: grey background, centered 560px white card, brand header and footer.
  * `preheader` is the hidden preview line shown next to the subject in the inbox list.
  */
-export function layout(options: { title: string; preheader: string; status?: string; body: string }): string {
+export function layout(options: {
+  title: string;
+  preheader: string;
+  status?: string;
+  body: string;
+}): string {
   const { title, preheader, status = '', body } = options;
   return `<!DOCTYPE html>
 <html lang="en">

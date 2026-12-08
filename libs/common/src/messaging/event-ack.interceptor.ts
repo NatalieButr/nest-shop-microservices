@@ -52,14 +52,16 @@ export class EventAckInterceptor implements NestInterceptor {
   private handleFailure(channel: Channel, message: Message, pattern: string, error: unknown) {
     const reason = error instanceof Error ? error.message : String(error);
     const { action, retryCount } = decideOnFailure(message.properties.headers, error, this.options);
-    const target = action === 'retry' ? retryQueueName(this.queue) : deadLetterQueueName(this.queue);
+    const target =
+      action === 'retry' ? retryQueueName(this.queue) : deadLetterQueueName(this.queue);
 
     channel.sendToQueue(target, message.content, {
       persistent: true,
-      contentType: message.properties.contentType,
+      // amqplib types these properties as any.
+      contentType: message.properties.contentType as string | undefined,
       // Same event, same id: dedup in the consumer must still recognise the retried copy.
-      messageId: message.properties.messageId,
-      timestamp: message.properties.timestamp,
+      messageId: message.properties.messageId as string | undefined,
+      timestamp: message.properties.timestamp as number | undefined,
       // Retry delay; ignored by the DLQ, which has no dead-letter target.
       ...(action === 'retry' && { expiration: String(this.options.delayMs) }),
       headers: {

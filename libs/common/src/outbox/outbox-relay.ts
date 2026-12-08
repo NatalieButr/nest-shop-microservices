@@ -79,7 +79,9 @@ export class OutboxRelay implements OnApplicationBootstrap, OnApplicationShutdow
         } catch (error) {
           row.attempts++;
           row.lastError = ((error as Error).message ?? String(error)).slice(0, 500);
-          this.logger.warn(`Outbox: ${row.eventName} ${row.id} not published (attempt ${row.attempts}): ${row.lastError}`);
+          this.logger.warn(
+            `Outbox: ${row.eventName} ${row.id} not published (attempt ${row.attempts}): ${row.lastError}`,
+          );
           await manager.save(row);
           break;
         }

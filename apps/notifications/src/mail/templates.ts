@@ -1,5 +1,20 @@
-import { OrderCreatedEvent, PaymentFailedEvent, PaymentSucceededEvent, UserRegisteredEvent } from '@app/common';
-import { badge, escapeHtml, formatMoney, itemsTable, layout, note, paragraph, shortId, summary } from './layout';
+import {
+  OrderCreatedEvent,
+  PaymentFailedEvent,
+  PaymentSucceededEvent,
+  UserRegisteredEvent,
+} from '@app/common';
+import {
+  badge,
+  escapeHtml,
+  formatMoney,
+  itemsTable,
+  layout,
+  note,
+  paragraph,
+  shortId,
+  summary,
+} from './layout';
 
 export interface EmailMessage {
   subject: string;
@@ -38,7 +53,8 @@ export function orderCreatedEmail(event: OrderCreatedEvent): EmailMessage {
       `We received your order #${id}.`,
       '',
       ...event.items.map(
-        (item) => `- ${item.quantity} x ${formatMoney(item.unitPrice)} = ${formatMoney(item.quantity * item.unitPrice)}`,
+        (item) =>
+          `- ${item.quantity} x ${formatMoney(item.unitPrice)} = ${formatMoney(item.quantity * item.unitPrice)}`,
       ),
       `Total: ${total}`,
       '',
@@ -107,9 +123,13 @@ export function paymentFailedEmail(event: PaymentFailedEvent): EmailMessage {
       preheader: `Payment for order #${id} failed. You have not been charged.`,
       status: badge('Cancelled', 'danger'),
       body:
-        paragraph(`We could not process the payment for order <b>#${id}</b>, so the order was cancelled.`) +
+        paragraph(
+          `We could not process the payment for order <b>#${id}</b>, so the order was cancelled.`,
+        ) +
         note(`<b>Reason:</b> ${escapeHtml(event.reason)}`, 'danger') +
-        paragraph('You have not been charged. You can place the order again with a different payment method.'),
+        paragraph(
+          'You have not been charged. You can place the order again with a different payment method.',
+        ),
     }),
   };
 }

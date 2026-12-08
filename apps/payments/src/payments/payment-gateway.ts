@@ -2,7 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 
-export type ChargeResult = { success: true; transactionId: string } | { success: false; reason: string };
+export type ChargeResult =
+  { success: true; transactionId: string } | { success: false; reason: string };
 
 /**
  * Mock of an external payment provider (think Stripe).
@@ -35,7 +36,9 @@ export class PaymentGateway {
         : { success: true, transactionId: `mock_${randomUUID()}` };
     this.results.set(idempotencyKey, result);
 
-    this.logger.log(`${result.success ? 'Charged' : 'Declined'} ${amount} for user ${userId} (key ${idempotencyKey})`);
+    this.logger.log(
+      `${result.success ? 'Charged' : 'Declined'} ${amount} for user ${userId} (key ${idempotencyKey})`,
+    );
     return result;
   }
 }

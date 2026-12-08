@@ -1,4 +1,3 @@
-
 export const EVENTS = {
   USER_REGISTERED: 'user.registered',
   ORDER_CREATED: 'order.created',

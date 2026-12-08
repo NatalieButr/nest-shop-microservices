@@ -22,7 +22,13 @@ import { UsersController } from './users/users.controller';
       }),
     }),
   ],
-  controllers: [HealthController, AuthController, UsersController, ProductsController, OrdersController],
+  controllers: [
+    HealthController,
+    AuthController,
+    UsersController,
+    ProductsController,
+    OrdersController,
+  ],
   providers: [UsersClient, OrdersClient, JwtAuthGuard],
 })
 export class AppModule {}
