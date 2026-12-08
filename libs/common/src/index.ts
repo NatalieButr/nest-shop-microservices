@@ -21,3 +21,4 @@ export * from './outbox/outbox-message.entity';
 export * from './outbox/outbox.service';
 export * from './outbox/outbox-relay';
 export * from './outbox/outbox.module';
+export * from './database/postgres-options';

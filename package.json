@@ -16,7 +16,8 @@
     "start:users": "nest start users --watch",
     "start:orders": "nest start orders --watch",
     "start:payments": "nest start payments --watch",
-    "start:notifications": "nest start notifications --watch"
+    "start:notifications": "nest start notifications --watch",
+    "migration": "node scripts/migration.js"
   },
   "dependencies": {
     "@nestjs/axios": "^4.0.0",

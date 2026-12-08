@@ -36,7 +36,8 @@ docker/postgres/init.sql  creates users_db, orders_db, payments_db, notification
 - **Sync:** client → API Gateway → services over REST (`@nestjs/axios`). Gateway passes downstream 4xx/5xx through, network errors become 503.
 - **Async:** RabbitMQ **topic exchange `events`** (`EVENTS_EXCHANGE`). Routing key = event name. **One queue per consuming service** (`QUEUES`), bound with patterns (`order.*`, `payment.*`, `#`). Several replicas of one service may share its queue (competing consumers) — that is intended for scaling.
 - `EventPublisher` is written directly on `amqp-connection-manager` (not Nest `ClientProxy`): asserts the exchange, publishes persistent JSON in Nest RMQ format `{ pattern, data }` so consumers can use `@EventPattern`.
-- **Database per service** (PostgreSQL 17, TypeORM). A service never reads another service's DB. `synchronize` is on outside production for now — migrations are planned.
+- **Database per service** (PostgreSQL 17, TypeORM). A service never reads another service's DB.
+- **Migrations (6d):** `synchronize` is always off; schema changes only via migrations. Each service has `src/database/database.ts` (`<SVC>_DATABASE`: entity list + migration classes, shared by the app and the CLI via `postgresOptions` in `@app/common`) and `data-source.ts` (CLI only). Migrations are listed as classes, not a glob — webpack bundles each app into one file. They run on app startup (`migrationsRun`, `migrationsTransactionMode: 'each'`) unless `DB_MIGRATIONS_RUN=false`. Workflow: change the entity → `npm run migration -- <svc> generate <PascalName>` → read the SQL → add the class to `database.ts` → restart/`run`. `check` fails if entities and DB differ (for CI). A new entity must be added to `entities` in `database.ts` (no `autoLoadEntities`). Existing dev DBs were baselined (Init rows inserted into `migrations`, schema verified with `check`).
 - Gateway forwards the verified user id to services in the `x-user-id` header (`USER_ID_HEADER`); services trust it because only the gateway can reach them.
 - `libs/common/src/index.ts` imports `reflect-metadata` first: services import `@app/common` before `@nestjs/core`, and class-transformer decorators need it at import time.
 - Consumers call `await connectEventConsumer(app, QUEUES.X)` in `main.ts` (hybrid app: HTTP + RMQ); binding patterns live in `QUEUE_BINDINGS`.
@@ -68,6 +69,7 @@ npm run start:users
 npm run start:gateway
 npm test                      # jest, all *.spec.ts in apps/ and libs/
 npm run build:all
+npm run migration -- orders generate AddSomething   # also: create | run | revert | show | check
 ```
 
 ## Roadmap
@@ -81,7 +83,7 @@ npm run build:all
   - [x] 6a — manual ack, retries via retry queue + TTL, dead-letter queue
   - [x] 6b — idempotent consumers: eventId in `messageId`, `processed_events` + `runOnce`, provider idempotency key (Natalie wrote `PaymentsService.processOrder` idempotency and `NotificationsService` dedup)
   - [x] 6c — Transactional Outbox (Natalie converted `AuthService.register`, `OrdersService.create`; verified live with RabbitMQ stopped: events wait in `outbox`, delivered after restart)
-  - [ ] 6d — TypeORM migrations instead of `synchronize`
+  - [x] 6d — TypeORM migrations instead of `synchronize` (Init per service, baseline of existing dev DBs, `npm run migration`)
 - [ ] Step 7 — Dockerfiles for services, full `docker compose up`
 - [ ] Step 8 — tests, GitHub Actions CI
 - [ ] Possible later — deploy to AWS: first EC2 + docker compose via GitHub Actions, then optionally ECS Fargate + RDS + Amazon MQ with Terraform (destroy after demo; watch costs)
