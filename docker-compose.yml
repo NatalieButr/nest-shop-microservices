@@ -159,6 +159,7 @@ services:
       <<: *app-env
       USERS_SERVICE_URL: http://users:3001
       ORDERS_SERVICE_URL: http://orders:3002
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
     ports:
       # Another port if 3000 is taken by a locally running gateway: GATEWAY_PUBLISHED_PORT=3100
       - '${GATEWAY_PUBLISHED_PORT:-3000}:3000'

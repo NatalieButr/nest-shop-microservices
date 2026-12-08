@@ -112,6 +112,8 @@ curl -X POST localhost:3000/api/orders -H "Authorization: Bearer <accessToken>" 
   -d '{"items":[{"productId":"11111111-1111-4111-8111-111111111111","quantity":1}]}'
 ```
 
+API docs (Swagger UI): http://localhost:3000/api/docs — the contract is also committed as [`apps/api-gateway/openapi.json`](apps/api-gateway/openapi.json) (`npm run openapi:export`; CI checks it is up to date).
+
 RabbitMQ management UI: http://localhost:15672 (login `shop` / `shop`).
 
 ## Development

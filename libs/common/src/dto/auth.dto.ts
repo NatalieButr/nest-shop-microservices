@@ -19,12 +19,14 @@ export class LoginDto {
   password: string;
 }
 
-export interface PublicUser {
+// Response shapes are classes, not interfaces: the OpenAPI plugin can only document classes.
+export class PublicUser {
   id: string;
   email: string;
   createdAt: Date;
 }
 
-export interface AccessTokenResponse {
+export class AccessTokenResponse {
+  /** JWT, send as `Authorization: Bearer <token>`. Expires after JWT_EXPIRES_IN_SECONDS. */
   accessToken: string;
 }

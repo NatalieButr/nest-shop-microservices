@@ -29,6 +29,11 @@ jobs:
       - run: npx tsc --noEmit -p tsconfig.json
       - run: npm test
       - run: npm run build:all
+      # The committed contract (used to generate the web client) must match the code.
+      - name: OpenAPI contract is up to date
+        run: npm run openapi:export && git diff --exit-code apps/api-gateway/openapi.json
+        env:
+          JWT_SECRET: openapi-export-only
 
   integration:
     name: Integration tests (PostgreSQL)

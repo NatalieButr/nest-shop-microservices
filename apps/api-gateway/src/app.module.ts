@@ -4,6 +4,7 @@ import { ConfigModule, ConfigService } from '@nestjs/config';
 import { JwtModule } from '@nestjs/jwt';
 import { AuthController } from './auth/auth.controller';
 import { JwtAuthGuard } from './auth/jwt-auth.guard';
+import { SessionCookie } from './auth/session-cookie';
 import { HealthController } from './health/health.controller';
 import { OrdersClient } from './orders/orders.client';
 import { OrdersController } from './orders/orders.controller';
@@ -29,6 +30,6 @@ import { UsersController } from './users/users.controller';
     ProductsController,
     OrdersController,
   ],
-  providers: [UsersClient, OrdersClient, JwtAuthGuard],
+  providers: [UsersClient, OrdersClient, JwtAuthGuard, SessionCookie],
 })
 export class AppModule {}

@@ -37,18 +37,30 @@ export class CreateOrderDto {
   items: CreateOrderItemDto[];
 }
 
-export interface OrderView {
+// Response shapes are classes, not interfaces: the OpenAPI plugin can only document classes.
+export class OrderItemView implements OrderItem {
+  productId: string;
+  quantity: number;
+  /** Price per unit at the moment of ordering, in cents. */
+  unitPrice: number;
+}
+
+export class OrderView {
   id: string;
   userId: string;
+  /** PENDING until the payment result arrives (asynchronously), then PAID or CANCELLED. */
   status: OrderStatus;
-  items: OrderItem[];
+  items: OrderItemView[];
+  /** In cents. */
   totalAmount: number;
+  /** Set when the order is CANCELLED (e.g. the payment was declined). */
   cancelReason: string | null;
   createdAt: Date;
 }
 
-export interface ProductView {
+export class ProductView {
   id: string;
   name: string;
+  /** In cents. */
   price: number;
 }

@@ -76,6 +76,31 @@ describe('nest-shop (e2e)', () => {
       expect(me.body).not.toHaveProperty('passwordHash');
     });
 
+    it('keeps the browser session in an httpOnly cookie and ends it on logout', async () => {
+      const email = newEmail();
+      await call('POST', '/auth/register', { body: { email, password: PASSWORD } });
+      const login = await fetch(`${BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: PASSWORD }),
+      });
+      const setCookie = login.headers.getSetCookie().find((c) => c.startsWith('access_token='));
+      expect(setCookie).toMatch(/HttpOnly/i);
+      const cookie = setCookie!.split(';')[0];
+
+      const me = await fetch(`${BASE_URL}/users/me`, { headers: { Cookie: cookie } });
+      expect(me.status).toBe(200);
+      expect(await me.json()).toMatchObject({ email });
+
+      const logout = await fetch(`${BASE_URL}/auth/logout`, {
+        method: 'POST',
+        headers: { Cookie: cookie },
+      });
+      expect(logout.status).toBe(204);
+      const cleared = logout.headers.getSetCookie().find((c) => c.startsWith('access_token='));
+      expect(cleared).toMatch(/^access_token=;/);
+    });
+
     it('rejects a duplicate email with 409', async () => {
       const email = newEmail();
       await call('POST', '/auth/register', { body: { email, password: PASSWORD } });

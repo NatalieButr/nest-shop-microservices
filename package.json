@@ -24,7 +24,8 @@
     "stack:down": "docker compose down",
     "stack:logs": "docker compose logs -f --tail=100",
     "test:int": "node --env-file-if-exists=.env node_modules/jest/bin/jest.js -c test/jest-integration.json --runInBand",
-    "test:e2e": "jest -c test/jest-e2e.json --runInBand"
+    "test:e2e": "jest -c test/jest-e2e.json --runInBand",
+    "openapi:export": "nest build api-gateway && node --env-file-if-exists=.env dist/apps/api-gateway/main.js --openapi apps/api-gateway/openapi.json"
   },
   "dependencies": {
     "@nestjs/axios": "^4.0.0",
@@ -34,6 +35,7 @@
     "@nestjs/jwt": "^11.0.0",
     "@nestjs/microservices": "^11.1.0",
     "@nestjs/platform-express": "^11.1.0",
+    "@nestjs/swagger": "^11.4.8",
     "@nestjs/typeorm": "^11.0.0",
     "amqp-connection-manager": "^4.1.14",
     "amqplib": "^0.10.5",
@@ -41,6 +43,7 @@
     "bcryptjs": "^3.0.2",
     "class-transformer": "^0.5.1",
     "class-validator": "^0.14.1",
+    "cookie-parser": "^1.4.7",
     "nodemailer": "^10.6.4",
     "pg": "^8.13.1",
     "reflect-metadata": "^0.2.2",
@@ -53,6 +56,7 @@
     "@nestjs/schematics": "^11.0.0",
     "@nestjs/testing": "^11.1.0",
     "@types/amqplib": "^0.10.6",
+    "@types/cookie-parser": "^1.4.10",
     "@types/express": "^5.0.0",
     "@types/jest": "^29.5.14",
     "@types/node": "^22.10.0",

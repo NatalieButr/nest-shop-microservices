@@ -1,0 +1,74 @@
+# 000 — Nest Shop web: product spec
+
+- **Status:** Draft
+- **Owner:** Natalie
+
+## Goal
+
+A mini web shop on top of the existing microservices backend (built earlier to show work with
+microservices). Visitors browse a catalog of digital products, add them to a cart and buy them.
+
+The point of the frontend is to make the backend visible: after checkout the user watches the
+order go from `PENDING` to `PAID` or `CANCELLED` while payment happens asynchronously behind the scenes.
+
+## Users
+
+- **Visitor** (not signed in): browses the catalog and fills the cart.
+- **Customer** (signed in): everything a visitor can do, plus checkout and their own orders.
+
+Only signed-in users can pay for an order.
+
+## Core journey
+
+1. Browse the catalog.
+2. Add products to the cart.
+3. Check out: if the user is not signed in, they sign up or sign in first and then continue with the same cart.
+4. The order is created as `PENDING`; the page shows it turning `PAID` (or `CANCELLED` if the payment is declined) without a reload.
+5. The order appears in the personal account.
+
+## MVP features
+
+Numbered in build order; each becomes a folder in `specs/`.
+
+| # | Feature | Notes |
+|---|---|---|
+| 001 | Auth | Sign up, sign in, sign out |
+| 002 | Catalog | List of products |
+| 003 | Cart | Products the user has added; kept in the browser |
+| 004 | Checkout and payment status | Place the order, then a page that follows its status until `PAID` / `CANCELLED` |
+| 005 | Personal account | List of the user's orders |
+
+## Non-goals
+
+- A separate product page (the backend has no endpoint for a single product).
+- Buying without an account (guest checkout).
+- A payment form: the payment provider is a mock that charges automatically
+  (and declines amounts above $1,000).
+- A cart shared between devices: the cart lives in the browser only.
+- Password reset, email confirmation, profile editing.
+- Admin panel, product management, i18n.
+
+## Constraints
+
+- Backend: the existing API gateway (`/api`), JWT access token (1 hour, no refresh token yet).
+- Order payment is asynchronous: a new order is `PENDING` and becomes `PAID` or `CANCELLED` later.
+- Money comes as integer minor units (cents); the UI formats it.
+- Catalog: digital products (gift cards, courses, licenses, tickets) without photos; cards use a
+  cover made of a category icon, colour and typography.
+- Design: Pencil. Frontend: Angular.
+- Supported browsers: modern browsers only (latest Chrome, Firefox, Safari, Edge).
+- Responsive design (mobile and desktop).
+- Accessibility: WCAG 2.2 level AA.
+- Session: the access token lives in an `httpOnly`, `Secure`, `SameSite=Strict` cookie set by the gateway;
+  frontend code never sees the token. Requires backend changes (see 001-auth).
+
+## Success criteria
+
+- A new user can register, buy something and see the order become `PAID` without reloading the page.
+- A declined payment is shown clearly as `CANCELLED` with the reason.
+- An e2e test of the core journey runs in CI.
+
+## Open questions
+
+- Catalog content: 6–8 digital products with name, short description, category and price;
+  at least one cheap product (payment succeeds) and one above $1,000 (payment is declined).
