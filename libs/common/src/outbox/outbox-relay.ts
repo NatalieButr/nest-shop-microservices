@@ -44,7 +44,8 @@ export class OutboxRelay implements OnApplicationBootstrap, OnApplicationShutdow
     void this.drain();
   }
 
-  private async drain(): Promise<void> {
+  /** One relay pass: publishes batches until the outbox is drained or a publish fails. Awaitable (tests). */
+  async drain(): Promise<void> {
     if (this.running) return;
     this.running = true;
     try {

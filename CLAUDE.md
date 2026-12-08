@@ -45,6 +45,7 @@ docker/postgres/init.sql  creates users_db, orders_db, payments_db, notification
 - **Idempotency (6b):** `EventPublisher.publish(event, data, eventId?)` puts the eventId into AMQP `messageId`; retries keep it. Handlers read it with `@EventId()` (missing id → `NonRetriableError` → DLQ). Two strategies: **natural key** (payments: one payment per `orderId` + provider idempotency key; orders: conditional `UPDATE`) and **dedup table** (`IdempotencyModule` → `processed_events`, `IdempotencyService.runOnce(eventId, work)` inserts the marker and runs `work` in one transaction).
 - **Transactional Outbox (6c):** users/orders/payments never publish to RabbitMQ directly. `OutboxService.transaction(async (tx) => …)` runs one DB transaction: business writes only via `tx.manager`, events via `tx.publish` (INSERT into the service's `outbox` table). `OutboxRelay` (poll `OUTBOX_POLL_MS` + `kick()` after commit) picks rows with `FOR UPDATE SKIP LOCKED`, publishes with the row id as eventId, sets `published_at`; on failure bumps `attempts`/`last_error` and stops the batch (keeps order). At-least-once → consumers stay idempotent (6b). External calls (payment provider) stay outside the transaction. `UsersService.create(..., manager?)` accepts the tx manager. Specs use `FakeOutbox` (`@app/common/testing/fake-outbox`, specs only) with rollback semantics.
 - **Docker (7):** one root `Dockerfile` for all services (`--build-arg SERVICE=<name>`): deps → `nest build` → prod-only `node_modules` → runtime `node:22-alpine`, `USER node`, `CMD node main.js`. Webpack keeps node_modules external, so the runtime needs prod deps. `docker-compose.yml`: infra + per-service `<svc>-migrate` one-shot jobs (`node main.js --migrate` → `runMigrations()` from `@app/common`, exits) + services with `DB_MIGRATIONS_RUN=false`, `depends_on: service_completed_successfully`, wget healthchecks on `/health`, `restart: unless-stopped`, `init: true`. Env: `env_file: .env`, then network addresses overridden (`postgres`, `rabbitmq`, `http://users:3001`). Only the gateway is published (`GATEWAY_PUBLISHED_PORT`, default 3000). Compose here is v2.20: `env_file` entries must be plain strings (no `required:`).
+- **Tests & CI (8):** three levels. Unit specs next to the code (fakes, no infra). Integration in `test/integration` (`createTestDatabase(SERVICE_DATABASE)` creates a uniquely named DB and runs the real migrations; covers migrations up/down/no-drift, `OutboxRelay` incl. concurrent relays/SKIP LOCKED, `IdempotencyService`). E2E in `test/e2e`: black box through the gateway, saga polled until not PENDING. `.github/workflows/ci.yml`: jobs `checks` (lint, format, tsc, unit, build), `integration` (Postgres service container), `e2e` (`docker compose up --build`, logs on failure).
 - Gotcha: RabbitMQ queue arguments are immutable — re-declaring a queue with different `x-*` args fails with `PRECONDITION_FAILED` and crashes the service. That's why the retry delay is per-message `expiration`, not queue `x-message-ttl`. Changing args of an existing queue = delete it (when empty) or use a RabbitMQ policy.
 - Gotcha: `connectMicroservice()` registers handlers immediately, so interceptors must be set on the app **before** it, with `inheritAppConfig: true` (Nest warns "Cannot apply global interceptors" otherwise).
 - **Auth:** stateless JWT, shared `JWT_SECRET`. users-service signs (`{ sub: userId, email }`), gateway verifies in `JwtAuthGuard`; `@CurrentUser()` reads the payload.
@@ -69,7 +70,9 @@ npm run infra:up              # PostgreSQL + RabbitMQ only (UI: http://localhost
 npm run stack:up              # everything in Docker (build, migrate, start); stack:logs, stack:down
 npm run start:users
 npm run start:gateway
-npm test                      # jest, all *.spec.ts in apps/ and libs/
+npm test                      # unit: jest, all *.spec.ts in apps/ and libs/
+npm run test:int              # integration (test/integration/*.int-spec.ts): needs Postgres; fresh DB per suite with migrations
+npm run test:e2e              # e2e (test/e2e/*.e2e-spec.ts) against a running stack, E2E_BASE_URL (default :3000/api)
 npm run lint                  # ESLint (flat config, type-checked); npm run format:check for Prettier
 npm run build:all
 npm run migration -- orders generate AddSomething   # also: create | run | revert | show | check
@@ -88,11 +91,12 @@ npm run migration -- orders generate AddSomething   # also: create | run | rever
   - [x] 6c — Transactional Outbox (Natalie converted `AuthService.register`, `OrdersService.create`; verified live with RabbitMQ stopped: events wait in `outbox`, delivered after restart)
   - [x] 6d — TypeORM migrations instead of `synchronize` (Init per service, baseline of existing dev DBs, `npm run migration`)
 - [x] Step 7 — Dockerfile for services, full `docker compose up` (migration jobs, healthchecks)
-- [ ] Step 8 — tests, GitHub Actions CI
+- [x] Step 8 — integration + e2e tests, GitHub Actions CI (Natalie handled the concurrent `register` race: `23505` → 409)
 - [ ] Possible later — deploy to AWS: first EC2 + docker compose via GitHub Actions, then optionally ECS Fargate + RDS + Amazon MQ with Terraform (destroy after demo; watch costs)
 
 ## Open questions to revisit with Natalie
 
-- Race condition in `register`: two concurrent requests with the same email both pass `findByEmail`; the unique constraint fails → currently a 500. Handle Postgres error `23505` → `ConflictException`.
+- Outbox order within one transaction: several events written in one tx share `created_at` (= tx start), so their relative order is not guaranteed. Fix if it matters: a `bigserial` sequence column to order by.
 - Published outbox rows are never deleted: add a cleanup job (e.g. delete `published_at < now() - 7 days`).
+- Optional: name the users email unique constraint (`uq_users_email`) via a migration and check `driverError.constraint` in `isUniqueViolation`.
 - Why bcrypt and not SHA-256; why identical errors on login; JWT can't be revoked before expiry (short access + refresh tokens).

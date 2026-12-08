@@ -11,6 +11,10 @@ import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../users/users.service';
 import { compare, hash } from 'bcryptjs';
 import { EVENTS } from '@app/common/constants/events';
+import { QueryFailedError } from 'typeorm';
+
+const isUniqueViolation = (error: unknown): boolean =>
+  error instanceof QueryFailedError && (error.driverError as { code?: string }).code === '23505';
 
 @Injectable()
 export class AuthService {
@@ -30,19 +34,27 @@ export class AuthService {
 
     const passwordHash = await hash(dto.password, 10);
 
-    const user = await this.outbox.transaction(async (tx) => {
-      const created = await this.usersService.create(normalizedEmail, passwordHash, tx.manager);
+    try {
+      const user = await this.outbox.transaction(async (tx) => {
+        const created = await this.usersService.create(normalizedEmail, passwordHash, tx.manager);
 
-      await tx.publish<UserRegisteredEvent>(EVENTS.USER_REGISTERED, {
-        userId: created.id,
-        email: created.email,
-        occurredAt: new Date().toISOString(),
+        await tx.publish<UserRegisteredEvent>(EVENTS.USER_REGISTERED, {
+          userId: created.id,
+          email: created.email,
+          occurredAt: new Date().toISOString(),
+        });
+
+        return created;
       });
 
-      return created;
-    });
+      return UsersService.toPublic(user);
+    } catch (error) {
+      if (isUniqueViolation(error)) {
+        throw new ConflictException('User with this email already exists');
+      }
 
-    return UsersService.toPublic(user);
+      throw error;
+    }
   }
 
   async login(dto: LoginDto): Promise<AccessTokenResponse> {

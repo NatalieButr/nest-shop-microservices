@@ -3,7 +3,7 @@ import { FakeOutbox } from '@app/common/testing/fake-outbox';
 import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
-import { EntityManager } from 'typeorm';
+import { EntityManager, QueryFailedError } from 'typeorm';
 import { User } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
@@ -125,6 +125,37 @@ describe('AuthService', () => {
       expect(user).toEqual(
         expect.objectContaining({ id: expect.any(String), email: 'natalie@example.com' }),
       );
+    });
+
+    // Two concurrent requests with the same email both pass findByEmail;
+    // the second INSERT then fails on the unique constraint of users.email.
+    describe('concurrent registration with the same email', () => {
+      const dbError = (code: string) =>
+        new QueryFailedError(
+          'INSERT INTO "users" ...',
+          [],
+          Object.assign(new Error(`database error ${code}`), { code }),
+        );
+
+      it('turns a unique violation (23505) into ConflictException', async () => {
+        usersService.findByEmail.mockResolvedValue(null);
+        usersService.create.mockRejectedValue(dbError('23505'));
+
+        await expect(
+          service.register({ email: 'natalie@example.com', password: 'super-secret' }),
+        ).rejects.toBeInstanceOf(ConflictException);
+        expect(outbox.stored).toEqual([]);
+      });
+
+      it('does not hide other database errors', async () => {
+        usersService.findByEmail.mockResolvedValue(null);
+        const connectionLost = dbError('08006');
+        usersService.create.mockRejectedValue(connectionLost);
+
+        await expect(
+          service.register({ email: 'natalie@example.com', password: 'super-secret' }),
+        ).rejects.toBe(connectionLost);
+      });
     });
   });
 

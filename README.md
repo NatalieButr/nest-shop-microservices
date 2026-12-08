@@ -44,7 +44,7 @@ flowchart TB
 | Messaging | RabbitMQ (topic exchange, `amqp-connection-manager`, `@nestjs/microservices` RMQ consumers) |
 | Database | PostgreSQL 17, one DB per service, TypeORM with migrations |
 | Infra | Docker (multi-stage, non-root), Docker Compose (healthchecks, migration jobs) |
-| Quality | Jest, ESLint (typescript-eslint, type-checked), Prettier |
+| Quality | Jest (unit, integration on PostgreSQL, e2e on docker compose), ESLint, Prettier, GitHub Actions |
 
 ## Project structure
 
@@ -117,7 +117,9 @@ RabbitMQ management UI: http://localhost:15672 (login `shop` / `shop`).
 ## Development
 
 ```bash
-npm test               # unit tests
+npm test               # unit tests (no infrastructure needed)
+npm run test:int       # integration tests: real PostgreSQL (infra:up), each test in a fresh DB
+npm run test:e2e       # e2e through the gateway against a running stack (stack:up); E2E_BASE_URL to override
 npm run lint           # ESLint
 npm run format:check   # Prettier
 npm run build:all      # build every service
@@ -137,4 +139,4 @@ npm run migration -- orders check    # fails if entities and the DB schema diffe
 - [x] Step 5 — notifications-service (emails)
 - [x] Step 6 — reliability: retries and DLQ, idempotent consumers, transactional outbox, migrations
 - [x] Step 7 — Dockerfile for services, full `docker compose up` with migration jobs
-- [ ] Step 8 — tests, GitHub Actions CI
+- [x] Step 8 — integration tests on PostgreSQL, e2e tests on docker compose, GitHub Actions CI
