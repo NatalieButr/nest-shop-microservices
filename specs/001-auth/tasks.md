@@ -5,5 +5,14 @@
 Ordered. Each task is small (one sitting), ends green (lint, tests, build) and refers to the
 acceptance criteria it covers.
 
-- [ ] **T1.** <what> — covers AC-x.y — done when: <check>
-- [ ] **T2.** ...
+- [ ] **T1.** `AuthService` with `user` signal and `loadSession()` on app start — covers AC-2.3 —
+  done when: unit tests for 200 and 401 from `/users/me` pass.
+- [ ] **T2.** `authGuard` and `guestGuard`, `returnUrl` handling — covers AC-4.1 —
+  done when: guard unit tests pass, an external `returnUrl` is ignored.
+- [ ] **T3.** Sign-up page (form, validators incl. passwords match, register + login) — covers AC-1.1–1.5 —
+  done when: validator and component tests pass.
+- [ ] **T4.** Sign-in page (form, wrong credentials, "session expired" notice) — covers AC-2.1, 2.2 —
+  done when: component tests pass.
+- [ ] **T5.** Header with sign out — covers AC-3.1 — done when: component test passes.
+- [ ] **T6.** `sessionExpiredInterceptor` — covers AC-4.2 — done when: interceptor unit test passes.
+- [ ] **T7.** e2e: sign up → sign out → sign in — covers AC-1.1, 2.1, 3.1 — done when: green in CI.

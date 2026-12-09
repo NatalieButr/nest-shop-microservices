@@ -1,37 +1,66 @@
 # 001 — Auth: technical plan
 
 - **Spec:** [spec.md](spec.md)
-- **Design:** link or frame names in the Pencil file (after the auth screens are designed)
+- **Design:** `web.pen`, page "Auth": `Sign up` (+ field errors, email taken, submitting, mobile), `Sign in` (+ wrong credentials, session expired, server error); `Header` component on "Design system"
 
 ## Routes
 
 | Path | Component | Guard | Notes |
 |---|---|---|---|
-| | | | |
+| `/sign-up` | `SignUpPage` | `guestGuard` (signed-in users go to `/`) | |
+| `/sign-in` | `SignInPage` | `guestGuard` | Reads `?returnUrl=` and `?reason=expired` |
+| protected pages (`/orders`, `/checkout`, ...) | — | `authGuard` | Defined here, used by 004 and 005 (AC-4.1) |
+
+`authGuard` sends a signed-out user to `/sign-in?returnUrl=<the page>`.
+After sign-in we only follow a `returnUrl` that starts with `/` (no open redirect to another site).
 
 ## Components
 
-Which are smart (talk to services/state) and which are presentational (inputs/outputs only).
+| Component | Kind | Does |
+|---|---|---|
+| `SignUpPage` | smart | Form (email, password, confirm), calls `AuthService.register` then `login` |
+| `SignInPage` | smart | Form (email, password), calls `AuthService.login`, shows "session expired" notice |
+| `HeaderComponent` | smart | Signed out: "Sign in" / "Sign up". Signed in: email + "Sign out" |
+
+Form fields, buttons and alerts come from the design system components (shared, presentational).
 
 ## State
 
-What lives where: signals in a feature store/service, component-local state, URL, localStorage.
-What survives a page reload and what doesn't.
+`AuthService` (`providedIn: 'root'`), signals only:
+
+- `user = signal<PublicUser | null | undefined>(undefined)` — `undefined` = not known yet, `null` = signed out.
+- `isSignedIn = computed(() => !!this.user())`.
+- On app start (`provideAppInitializer`) it calls `GET /api/users/me`: 200 → user, 401 → `null` (AC-2.3).
+  Guards wait for this, so a reload never flashes the sign-in page.
+
+Nothing is stored in `localStorage`: the session is the httpOnly cookie, the app only keeps the user object in memory.
 
 ## API calls and error mapping
 
 | Call | Success → UI | Error → UI |
 |---|---|---|
-| | | |
+| `POST /auth/register` | then `login` with the same credentials → catalog (AC-1.1) | 409 → "An account with this email already exists" + link to sign in (AC-1.3); 400 → field errors; other → "Something went wrong. Try again." |
+| `POST /auth/login` | `user` ← `GET /users/me`, go to `returnUrl` or `/` (AC-2.1) | 401 → "Wrong email or password" (AC-2.2); other → generic error |
+| `POST /auth/logout` | `user` ← `null`, go to `/` (AC-3.1) | ignore errors: sign out locally anyway |
+| `GET /users/me` | `user` ← response | 401 → `user` ← `null` |
+
+`sessionExpiredInterceptor`: any **other** call that answers 401 → `user` ← `null`,
+navigate to `/sign-in?reason=expired&returnUrl=<current page>` (AC-4.2).
+Calls to `/auth/*` and the start-up `/users/me` are skipped (their 401 is expected).
 
 ## Testing
 
-Map acceptance criteria to tests.
-
-| AC | Test type (unit / component / e2e) | Where |
+| AC | Test type | Where |
 |---|---|---|
-| | | |
+| 1.2, 1.4 | unit | sign-up form validators (`passwordsMatch`) |
+| 1.3, 1.5, 2.2 | component | `SignUpPage`, `SignInPage` with a mocked `AuthService` |
+| 2.3, 4.1 | unit | `AuthService.loadSession`, `authGuard`, `guestGuard` |
+| 4.2 | unit | `sessionExpiredInterceptor` with `HttpTestingController` |
+| 1.1, 2.1, 3.1 | e2e | sign up → catalog → sign out → sign in (Playwright, against the docker stack) |
 
 ## Risks and decisions
 
-Trade-offs made and why (short ADR-style notes).
+- **Typed reactive forms**, not template-driven: validators are plain functions and easy to unit-test.
+- **Sign-up = register + login** (two calls): the API keeps register and login separate on purpose.
+  If login fails right after register, show the sign-in page with the email filled in.
+- **No refresh token:** after 1 hour the next API call returns 401 and the interceptor handles it.

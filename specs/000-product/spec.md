@@ -68,7 +68,24 @@ Numbered in build order; each becomes a folder in `specs/`.
 - A declined payment is shown clearly as `CANCELLED` with the reason.
 - An e2e test of the core journey runs in CI.
 
+## Catalog
+
+Eight digital products in four categories. Prices in cents. The mock provider declines amounts
+strictly above `PAYMENT_DECLINE_ABOVE_CENTS` (100000), so exactly $1,000.00 is still paid.
+
+| # | Name | Category | Short description | Price (cents) | Payment |
+|---|---|---|---|---|---|
+| 1 | Linea Icon Pack | `LICENSE` | 1,200 line icons in SVG, personal licence | 499 | paid (cheapest) |
+| 2 | Gift Card $25 | `GIFT_CARD` | Store credit, delivered by email | 2500 | paid |
+| 3 | Angular from Zero to Signals | `COURSE` | Self-paced video course, 6 hours | 3900 | paid |
+| 4 | NestJS Microservices in Practice | `COURSE` | Video course with a RabbitMQ project, 9 hours | 4900 | paid |
+| 5 | Gift Card $100 | `GIFT_CARD` | Store credit, delivered by email | 10000 | paid |
+| 6 | Frontend Live 2027 — online pass | `TICKET` | Two days of talks, recordings included | 12900 | paid |
+| 7 | Architecture Workshop — full day | `TICKET` | In-person workshop, Warsaw | 100000 | paid (boundary) |
+| 8 | Design System Kit — team licence | `LICENSE` | Components and tokens, 50 seats, 1 year | 149900 | declined |
+
+Products 1 and 8 drive the e2e happy path and the declined path; product 7 checks the boundary.
+
 ## Open questions
 
-- Catalog content: 6–8 digital products with name, short description, category and price;
-  at least one cheap product (payment succeeds) and one above $1,000 (payment is declined).
+- None.

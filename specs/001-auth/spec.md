@@ -25,7 +25,10 @@ orders. Pages that need an account are only reachable when signed in.
   then I see the error next to the field and the form is not sent.
 - **AC-1.3** Given an email that is already registered, when I submit, then I see
   "An account with this email already exists" and a link to sign in.
-- **AC-1.4** Given I submitted the form, while the request is in progress, then the submit button is
+- **AC-1.4** Given the sign-up form, when "Confirm password" does not match "Password", then I see
+  "Passwords do not match" next to the confirmation field and the form is not sent. The check runs
+  in the browser only: the API receives `{ email, password }` (it rejects unknown fields with 400).
+- **AC-1.5** Given I submitted the form, while the request is in progress, then the submit button is
   disabled and shows progress (no double submit).
 
 ### US-2 Sign in
@@ -52,7 +55,7 @@ orders. Pages that need an account are only reachable when signed in.
 
 | Screen | States |
 |---|---|
-| Sign up | empty, field errors, submitting, email taken, server error |
+| Sign up | empty, field errors (incl. passwords do not match), submitting, email taken, server error |
 | Sign in | empty, field errors, submitting, wrong credentials, session expired message, server error |
 | Header | signed out (Sign in / Sign up), signed in (email, Sign out) |
 
@@ -84,4 +87,4 @@ Note: register returns the user, not a token — "signed in after sign-up" (AC-1
 
 ## Open questions
 
-- Should sign-up require a password confirmation field?
+- None. Resolved: sign-up has a "Confirm password" field (AC-1.4).
