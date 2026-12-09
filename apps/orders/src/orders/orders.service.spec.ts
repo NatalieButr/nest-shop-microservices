@@ -1,4 +1,10 @@
-import { EVENTS, OrderCreatedEvent, OrderStatus, OutboxService } from '@app/common';
+import {
+  EVENTS,
+  OrderCreatedEvent,
+  OrderStatus,
+  OutboxService,
+  ProductCategory,
+} from '@app/common';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { Repository } from 'typeorm';
@@ -11,12 +17,20 @@ import { OrdersService } from './orders.service';
 const ALICE = 'a1a1a1a1-0000-4000-8000-000000000001';
 const BOB = 'b2b2b2b2-0000-4000-8000-000000000002';
 
-const KEYBOARD: Product = {
-  id: '11111111-1111-4111-8111-111111111111',
-  name: 'Keyboard',
+const CONF_PASS: Product = {
+  id: '10000000-0000-4000-8000-000000000006',
+  name: 'Frontend Live 2027 — online pass',
+  category: ProductCategory.TICKET,
+  description: 'Two days of talks, recordings included',
   price: 12900,
 };
-const MOUSE: Product = { id: '22222222-2222-4222-8222-222222222222', name: 'Mouse', price: 4950 };
+const COURSE: Product = {
+  id: '10000000-0000-4000-8000-000000000003',
+  name: 'Angular from Zero to Signals',
+  category: ProductCategory.COURSE,
+  description: 'Self-paced video course, 6 hours',
+  price: 3900,
+};
 const UNKNOWN_PRODUCT = '99999999-9999-4999-8999-999999999999';
 
 /**
@@ -85,7 +99,7 @@ describe('OrdersService', () => {
     orders = new InMemoryOrders();
     products = {
       findByIds: jest.fn(async (ids: string[]) =>
-        [KEYBOARD, MOUSE].filter((p) => ids.includes(p.id)),
+        [CONF_PASS, COURSE].filter((p) => ids.includes(p.id)),
       ),
     };
     outbox = new FakeOutbox().register(Order, orders);
@@ -96,7 +110,7 @@ describe('OrdersService', () => {
     );
   });
 
-  const createFor = (userId: string, items = [{ productId: KEYBOARD.id, quantity: 1 }]) =>
+  const createFor = (userId: string, items = [{ productId: CONF_PASS.id, quantity: 1 }]) =>
     service.create(userId, { items });
 
   describe('create', () => {
@@ -115,32 +129,32 @@ describe('OrdersService', () => {
 
     it('takes unit prices from the catalog, not from the client', async () => {
       const order = await createFor(ALICE, [
-        { productId: KEYBOARD.id, quantity: 1 },
-        { productId: MOUSE.id, quantity: 2 },
+        { productId: CONF_PASS.id, quantity: 1 },
+        { productId: COURSE.id, quantity: 2 },
       ]);
 
       expect(order.items).toEqual(
         expect.arrayContaining([
-          { productId: KEYBOARD.id, quantity: 1, unitPrice: 12900 },
-          { productId: MOUSE.id, quantity: 2, unitPrice: 4950 },
+          { productId: CONF_PASS.id, quantity: 1, unitPrice: 12900 },
+          { productId: COURSE.id, quantity: 2, unitPrice: 3900 },
         ]),
       );
     });
 
     it('calculates totalAmount in cents as sum of unitPrice * quantity', async () => {
       const order = await createFor(ALICE, [
-        { productId: KEYBOARD.id, quantity: 1 },
-        { productId: MOUSE.id, quantity: 3 },
+        { productId: CONF_PASS.id, quantity: 1 },
+        { productId: COURSE.id, quantity: 3 },
       ]);
 
-      expect(order.totalAmount).toBe(12900 + 3 * 4950);
-      expect(orders.rows[0].totalAmount).toBe(12900 + 3 * 4950);
+      expect(order.totalAmount).toBe(12900 + 3 * 3900);
+      expect(orders.rows[0].totalAmount).toBe(12900 + 3 * 3900);
     });
 
     it('throws BadRequestException for an unknown product and saves nothing', async () => {
       await expect(
         createFor(ALICE, [
-          { productId: KEYBOARD.id, quantity: 1 },
+          { productId: CONF_PASS.id, quantity: 1 },
           { productId: UNKNOWN_PRODUCT, quantity: 1 },
         ]),
       ).rejects.toBeInstanceOf(BadRequestException);
@@ -152,8 +166,8 @@ describe('OrdersService', () => {
     it('throws BadRequestException when the same product appears twice', async () => {
       await expect(
         createFor(ALICE, [
-          { productId: KEYBOARD.id, quantity: 1 },
-          { productId: KEYBOARD.id, quantity: 2 },
+          { productId: CONF_PASS.id, quantity: 1 },
+          { productId: CONF_PASS.id, quantity: 2 },
         ]),
       ).rejects.toBeInstanceOf(BadRequestException);
 
@@ -161,15 +175,15 @@ describe('OrdersService', () => {
     });
 
     it('stores order.created in the outbox, matching the contract', async () => {
-      const order = await createFor(ALICE, [{ productId: MOUSE.id, quantity: 2 }]);
+      const order = await createFor(ALICE, [{ productId: COURSE.id, quantity: 2 }]);
 
       expect(outbox.stored).toHaveLength(1);
       const [payload] = outbox.storedEvents(EVENTS.ORDER_CREATED) as OrderCreatedEvent[];
       expect(payload).toEqual({
         orderId: order.id,
         userId: ALICE,
-        items: [{ productId: MOUSE.id, quantity: 2, unitPrice: 4950 }],
-        totalAmount: 9900,
+        items: [{ productId: COURSE.id, quantity: 2, unitPrice: 3900 }],
+        totalAmount: 7800,
         occurredAt: expect.any(String),
       });
       expect(new Date(payload.occurredAt).toISOString()).toBe(payload.occurredAt);

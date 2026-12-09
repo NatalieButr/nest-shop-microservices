@@ -109,7 +109,7 @@ curl localhost:3000/api/products
 
 curl -X POST localhost:3000/api/orders -H "Authorization: Bearer <accessToken>" \
   -H 'Content-Type: application/json' \
-  -d '{"items":[{"productId":"11111111-1111-4111-8111-111111111111","quantity":1}]}'
+  -d '{"items":[{"productId":"10000000-0000-4000-8000-000000000001","quantity":1}]}'
 ```
 
 API docs (Swagger UI): http://localhost:3000/api/docs — the contract is also committed as [`apps/api-gateway/openapi.json`](apps/api-gateway/openapi.json) (`npm run openapi:export`; CI checks it is up to date).

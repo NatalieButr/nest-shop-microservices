@@ -3,10 +3,9 @@
  * E2E_BASE_URL defaults to the gateway published by docker compose.
  */
 import { randomUUID } from 'crypto';
+import { CATALOG, DESIGN_KIT, ICON_PACK, WORKSHOP } from '../fixtures/catalog';
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000/api';
-const KEYBOARD = '11111111-1111-4111-8111-111111111111'; // 129.00
-const MONITOR = '44444444-4444-4444-8444-444444444444'; // 899.00
 
 interface Response<T = any> {
   status: number;
@@ -140,24 +139,35 @@ describe('nest-shop (e2e)', () => {
 
     it('requires a token', async () => {
       const res = await call('POST', '/orders', {
-        body: { items: [{ productId: KEYBOARD, quantity: 1 }] },
+        body: { items: [{ productId: ICON_PACK.id, quantity: 1 }] },
       });
       expect(res.status).toBe(401);
     });
 
-    it('lists the seeded catalog', async () => {
-      const { status, body } = await call<{ id: string }[]>('GET', '/products');
+    it('lists the catalog from the spec, with category and description', async () => {
+      const { status, body } = await call<unknown[]>('GET', '/products');
       expect(status).toBe(200);
-      expect(body.map((p) => p.id)).toEqual(expect.arrayContaining([KEYBOARD, MONITOR]));
+      expect(body).toHaveLength(CATALOG.length);
+      expect(body).toEqual(expect.arrayContaining(CATALOG));
     });
 
     it('creates an order that becomes PAID after a successful payment (saga)', async () => {
       const created = await call('POST', '/orders', {
         token,
-        body: { items: [{ productId: KEYBOARD, quantity: 2 }] },
+        body: { items: [{ productId: ICON_PACK.id, quantity: 2 }] },
       });
       expect(created.status).toBe(201);
-      expect(created.body).toMatchObject({ status: 'PENDING', totalAmount: 25800 });
+      expect(created.body).toMatchObject({ status: 'PENDING', totalAmount: 2 * ICON_PACK.price });
+
+      expect(await waitForFinalStatus(created.body.id, token)).toMatchObject({ status: 'PAID' });
+    });
+
+    it('pays an order of exactly the mock limit ($1,000.00): only amounts above it are declined', async () => {
+      const created = await call('POST', '/orders', {
+        token,
+        body: { items: [{ productId: WORKSHOP.id, quantity: 1 }] },
+      });
+      expect(created.body).toMatchObject({ totalAmount: 100000 });
 
       expect(await waitForFinalStatus(created.body.id, token)).toMatchObject({ status: 'PAID' });
     });
@@ -165,7 +175,7 @@ describe('nest-shop (e2e)', () => {
     it('cancels the order when the payment is declined (amount above the mock limit)', async () => {
       const created = await call('POST', '/orders', {
         token,
-        body: { items: [{ productId: MONITOR, quantity: 2 }] },
+        body: { items: [{ productId: DESIGN_KIT.id, quantity: 1 }] },
       });
       expect(created.status).toBe(201);
 
@@ -177,7 +187,7 @@ describe('nest-shop (e2e)', () => {
     it("does not show another user's order", async () => {
       const created = await call('POST', '/orders', {
         token,
-        body: { items: [{ productId: KEYBOARD, quantity: 1 }] },
+        body: { items: [{ productId: ICON_PACK.id, quantity: 1 }] },
       });
       const otherToken = await registerAndLogin();
 

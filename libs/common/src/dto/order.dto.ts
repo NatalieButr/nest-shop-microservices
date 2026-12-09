@@ -58,9 +58,20 @@ export class OrderView {
   createdAt: Date;
 }
 
+/** Digital product kinds; the web app picks the card's icon and colour by category. */
+export enum ProductCategory {
+  GIFT_CARD = 'GIFT_CARD',
+  COURSE = 'COURSE',
+  LICENSE = 'LICENSE',
+  TICKET = 'TICKET',
+}
+
 export class ProductView {
   id: string;
   name: string;
+  category: ProductCategory;
+  /** One line shown on the product card. */
+  description: string;
   /** In cents. */
   price: number;
 }

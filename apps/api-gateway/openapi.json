@@ -3,7 +3,7 @@
   "paths": {
     "/api/health": {
       "get": {
-        "operationId": "HealthController_check",
+        "operationId": "healthCheck",
         "parameters": [],
         "responses": {
           "200": {
@@ -17,7 +17,7 @@
     },
     "/api/auth/register": {
       "post": {
-        "operationId": "AuthController_register",
+        "operationId": "authRegister",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -69,7 +69,7 @@
     },
     "/api/auth/login": {
       "post": {
-        "operationId": "AuthController_login",
+        "operationId": "authLogin",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -129,7 +129,7 @@
     },
     "/api/auth/logout": {
       "post": {
-        "operationId": "AuthController_logout",
+        "operationId": "authLogout",
         "parameters": [],
         "responses": {
           "204": {
@@ -144,7 +144,7 @@
     },
     "/api/users/me": {
       "get": {
-        "operationId": "UsersController_me",
+        "operationId": "usersMe",
         "parameters": [],
         "responses": {
           "200": {
@@ -184,7 +184,7 @@
     },
     "/api/products": {
       "get": {
-        "operationId": "ProductsController_findAll",
+        "operationId": "productsFindAll",
         "parameters": [],
         "responses": {
           "200": {
@@ -209,7 +209,7 @@
     },
     "/api/orders": {
       "post": {
-        "operationId": "OrdersController_create",
+        "operationId": "ordersCreate",
         "parameters": [],
         "requestBody": {
           "required": true,
@@ -267,7 +267,7 @@
         ]
       },
       "get": {
-        "operationId": "OrdersController_findAll",
+        "operationId": "ordersFindAll",
         "parameters": [],
         "responses": {
           "200": {
@@ -310,7 +310,7 @@
     },
     "/api/orders/{id}": {
       "get": {
-        "operationId": "OrdersController_findOne",
+        "operationId": "ordersFindOne",
         "parameters": [
           {
             "name": "id",
@@ -487,6 +487,15 @@
           "accessToken"
         ]
       },
+      "ProductCategory": {
+        "type": "string",
+        "enum": [
+          "GIFT_CARD",
+          "COURSE",
+          "LICENSE",
+          "TICKET"
+        ]
+      },
       "ProductView": {
         "type": "object",
         "properties": {
@@ -496,6 +505,17 @@
           "name": {
             "type": "string"
           },
+          "category": {
+            "allOf": [
+              {
+                "$ref": "#/components/schemas/ProductCategory"
+              }
+            ]
+          },
+          "description": {
+            "type": "string",
+            "description": "One line shown on the product card."
+          },
           "price": {
             "type": "number",
             "description": "In cents."
@@ -504,6 +524,8 @@
         "required": [
           "id",
           "name",
+          "category",
+          "description",
           "price"
         ]
       },
