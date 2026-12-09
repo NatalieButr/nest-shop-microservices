@@ -1,0 +1,51 @@
+// Design tokens from specs/design-system.md (same names as the variables in web.pen).
+:root {
+  --color-bg: #ffffff;
+  --color-surface: #f5f6f8;
+  --color-border: #e3e5ea;
+  --color-border-strong: #8a909c;
+  --color-text: #14161b;
+  --color-text-muted: #5b6170;
+  --color-accent: #2f5bea;
+  --color-accent-hover: #2448c2;
+  --color-accent-soft: #e8eefd;
+  --color-on-accent: #ffffff;
+
+  --color-pending: #8a5a00;
+  --color-pending-soft: #fff4db;
+  --color-success: #136c3a;
+  --color-success-soft: #e3f5ea;
+  --color-danger: #b42318;
+  --color-danger-soft: #fdecea;
+  --color-info: #2448c2;
+  --color-info-soft: #e8eefd;
+
+  --color-cat-gift-card: #c2255c;
+  --color-cat-gift-card-soft: #fce7ef;
+  --color-cat-course: #0f766e;
+  --color-cat-course-soft: #ddf3f0;
+  --color-cat-license: #6d28d9;
+  --color-cat-license-soft: #eee7fb;
+  --color-cat-ticket: #b53d0b;
+  --color-cat-ticket-soft: #fdebdd;
+
+  --font-heading: 'Space Grotesk Variable', system-ui, sans-serif;
+  --font-body: 'Inter Variable', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
+
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-12: 48px;
+  --space-16: 64px;
+
+  --radius-sm: 6px;
+  --radius-md: 12px;
+  --radius-full: 999px;
+
+  --shadow-raised: 0 4px 16px rgb(20 22 27 / 8%);
+  --container-max: 1200px;
+}

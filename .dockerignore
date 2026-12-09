@@ -1,5 +1,6 @@
 # Keep the build context small and secrets out of images.
 node_modules
+web
 dist
 coverage
 .git
