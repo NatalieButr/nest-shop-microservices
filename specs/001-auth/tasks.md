@@ -5,7 +5,7 @@
 Ordered. Each task is small (one sitting), ends green (lint, tests, build) and refers to the
 acceptance criteria it covers.
 
-- [ ] **T1.** `AuthService` with `user` signal and `loadSession()` on app start — covers AC-2.3 —
+- [x] **T1.** `AuthService` with `user` signal and `loadSession()` on app start — covers AC-2.3 —
   done when: unit tests for 200 and 401 from `/users/me` pass.
 - [ ] **T2.** `authGuard` and `guestGuard`, `returnUrl` handling — covers AC-4.1 —
   done when: guard unit tests pass, an external `returnUrl` is ignored.

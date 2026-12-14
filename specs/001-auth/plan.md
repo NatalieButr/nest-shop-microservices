@@ -31,6 +31,7 @@ Form fields, buttons and alerts come from the design system components (shared, 
 - `user = signal<PublicUser | null | undefined>(undefined)` — `undefined` = not known yet, `null` = signed out.
 - `isSignedIn = computed(() => !!this.user())`.
 - On app start (`provideAppInitializer`) it calls `GET /api/users/me`: 200 → user, 401 → `null` (AC-2.3).
+  Any other error (5xx, network) → `null` too: `loadSession()` never rejects, otherwise the app would not start.
   Guards wait for this, so a reload never flashes the sign-in page.
 
 Nothing is stored in `localStorage`: the session is the httpOnly cookie, the app only keeps the user object in memory.
