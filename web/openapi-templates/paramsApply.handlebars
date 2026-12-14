@@ -1,0 +1,8 @@
+  if (params) {
+{{#operation.parameters}}
+    rb.{{in}}('{{{name}}}', params{{{varAccess}}}, {{{parameterOptions}}});
+{{/operation.parameters}}
+{{#requestBody}}
+    rb.body(params.body, '{{{mediaType}}}');
+{{/requestBody}}
+  }

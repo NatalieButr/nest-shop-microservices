@@ -4,5 +4,6 @@
   "output": "src/app/api",
   "ignoreUnusedModels": false,
   "removeStaleFiles": true,
-  "enumStyle": "upper"
+  "enumStyle": "upper",
+  "templates": "openapi-templates"
 }

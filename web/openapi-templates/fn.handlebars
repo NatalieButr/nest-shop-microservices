@@ -1,0 +1,27 @@
+import { HttpClient, HttpContext, HttpResponse } from '@angular/common/http';
+import { Observable } from 'rxjs';
+import { filter, map } from 'rxjs/operators';
+import { {{@root.responseClass}} } from '{{pathToRoot}}{{@root.responseFile}}';
+import { {{@root.requestBuilderClass}} } from '{{pathToRoot}}{{@root.requestBuilderFile}}';
+
+{{#imports}}import { {{{typeName}}}{{#useAlias}} as {{{qualifiedName}}}{{/useAlias}} } from '{{{@root.pathToRoot}}}{{{fullPath}}}';
+{{/imports}}
+
+{{#if operation.parameters.length}}{{> paramsInterface}}{{else}}{{#if requestBody}}{{> paramsInterface}}{{else}}
+export type {{paramsType}} = Record<string, never>;
+{{/if}}{{/if}}
+
+export function {{importName}}(http: HttpClient, rootUrl: string, params{{^operation.parametersRequired}}?{{/operation.parametersRequired}}: {{paramsType}}, context?: HttpContext): Observable<{{@root.responseClass}}<{{{resultType}}}>> {
+  const rb = new {{@root.requestBuilderClass}}(rootUrl, {{importName}}.PATH, '{{operation.method}}');
+{{#if operation.parameters.length}}{{> paramsApply}}{{else}}{{#if requestBody}}{{> paramsApply}}{{/if}}{{/if}}
+  return http.request(
+    rb.build({ responseType: '{{{responseType}}}', accept: '{{{accept}}}', context })
+  ).pipe(
+    filter((r): r is HttpResponse<unknown> => r instanceof HttpResponse),
+    map((r) => {
+      {{> handleResponse}}
+    })
+  );
+}
+
+{{importName}}.PATH = '{{{operation.path}}}';

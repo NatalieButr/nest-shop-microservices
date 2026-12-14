@@ -1,0 +1,4 @@
+{{#isVoid}}return r.clone({ body: undefined }){{/isVoid
+}}{{#isNumber}}return r.clone({ body: parseFloat(String(r.body)) }){{/isNumber
+}}{{#isBoolean}}return r.clone({ body: String(r.body) === 'true' }){{/isBoolean
+}}{{#isOther}}return r{{/isOther}} as {{@root.responseClass}}<{{{resultType}}}>;

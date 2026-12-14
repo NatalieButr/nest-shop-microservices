@@ -1,0 +1,32 @@
+import { Injectable } from '@angular/core';
+
+/**
+ * Provides the {{configurationClass}} configuration object with a given root URL.
+ */
+export function provide{{configurationClass}}(rootUrl: string) {
+  const config = new {{configurationClass}}();
+  config.rootUrl = rootUrl;
+  return {
+    provide: {{configurationClass}},
+    useValue: config
+  };
+}
+
+/**
+ * Global configuration
+ */
+@Injectable({
+  providedIn: 'root',
+})
+export class {{configurationClass}} {
+  rootUrl = '{{{rootUrl}}}';
+}
+
+{{#if moduleClass}}
+/**
+ * Parameters for `{{moduleClass}}.forRoot()`
+ */
+export interface {{configurationParams}} {
+  rootUrl?: string;
+}
+{{/if}}

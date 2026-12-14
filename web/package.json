@@ -7,7 +7,7 @@
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test --watch=false",
-    "api:generate": "ng-openapi-gen",
+    "api:generate": "ng-openapi-gen && eslint --fix src/app/api && prettier --write --log-level warn src/app/api",
     "format": "prettier --write \"src/**/*.{ts,html,scss}\"",
     "format:check": "prettier --check \"src/**/*.{ts,html,scss}\"",
     "lint": "ng lint"
