@@ -1,0 +1,18 @@
+<label class="label" [for]="id">{{ label() }}</label>
+<input
+  class="input"
+  [id]="id"
+  [type]="type()"
+  [formControl]="control()"
+  [attr.autocomplete]="autocomplete()"
+  [attr.placeholder]="placeholder()"
+  [attr.aria-invalid]="error() ? 'true' : null"
+  [attr.aria-describedby]="error() || hint() ? id + '-message' : null"
+/>
+@if (error(); as error) {
+  <p class="message message--error" [id]="id + '-message'">
+    <app-icon name="circle-alert" [size]="16" />{{ error }}
+  </p>
+} @else if (hint(); as hint) {
+  <p class="message" [id]="id + '-message'"><app-icon name="info" [size]="16" />{{ hint }}</p>
+}

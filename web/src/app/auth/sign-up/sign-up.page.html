@@ -1,0 +1,58 @@
+<section class="form-column" aria-labelledby="sign-up-title">
+  <header class="heading">
+    <h1 id="sign-up-title">Create an account</h1>
+    <p class="subtitle">You need an account to place orders and track them.</p>
+  </header>
+
+  @switch (formError()) {
+    @case ('emailTaken') {
+      <app-alert tone="danger">
+        <span>An account with this email already exists.</span>
+        <a routerLink="/sign-in" [state]="{ email: form.controls.email.value }">Sign in instead</a>
+      </app-alert>
+    }
+    @case ('failed') {
+      <app-alert tone="danger">Something went wrong. Try again.</app-alert>
+    }
+  }
+
+  <form class="form" [formGroup]="form" (ngSubmit)="submit()">
+    <div class="fields">
+      <app-text-field
+        label="Email"
+        type="email"
+        autocomplete="email"
+        placeholder="you@example.com"
+        hint="We'll send order updates here"
+        [control]="form.controls.email"
+        [messages]="messages.email"
+      />
+      <app-text-field
+        label="Password"
+        type="password"
+        autocomplete="new-password"
+        placeholder="At least 8 characters"
+        hint="8–72 characters"
+        [control]="form.controls.password"
+        [messages]="messages.password"
+      />
+      <app-text-field
+        label="Confirm password"
+        type="password"
+        autocomplete="new-password"
+        placeholder="Repeat the password"
+        [control]="form.controls.confirmPassword"
+        [messages]="messages.confirmPassword"
+        [extraErrors]="form.errors"
+      />
+    </div>
+
+    <button appButton type="submit" [loading]="submitting()">
+      {{ submitting() ? 'Creating account…' : 'Create account' }}
+    </button>
+  </form>
+
+  <p class="switch">Already have an account? <a routerLink="/sign-in">Sign in</a></p>
+</section>
+
+<app-order-explainer class="explainer" />

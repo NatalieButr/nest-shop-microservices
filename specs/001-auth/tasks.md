@@ -9,7 +9,7 @@ acceptance criteria it covers.
   done when: unit tests for 200 and 401 from `/users/me` pass.
 - [x] **T2.** `authGuard` and `guestGuard`, `returnUrl` handling — covers AC-4.1 —
   done when: guard unit tests pass, an external `returnUrl` is ignored.
-- [ ] **T3.** Sign-up page (form, validators incl. passwords match, register + login) — covers AC-1.1–1.5 —
+- [x] **T3.** Sign-up page (form, validators incl. passwords match, register + login) — covers AC-1.1–1.5 —
   done when: validator and component tests pass.
 - [ ] **T4.** Sign-in page (form, wrong credentials, "session expired" notice) — covers AC-2.1, 2.2 —
   done when: component tests pass.

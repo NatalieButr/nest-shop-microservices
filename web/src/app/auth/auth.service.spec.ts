@@ -1,4 +1,4 @@
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { PublicUser } from '../api/models';
@@ -80,5 +80,58 @@ describe('AuthService', () => {
 
   it('exposes the user read-only (only AuthService changes it)', () => {
     expect('set' in auth.user).toBe(false);
+  });
+
+  describe('register (001-auth T3)', () => {
+    const credentials = { email: USER.email, password: 'correct-horse' };
+
+    it('posts the credentials and does not sign in by itself', async () => {
+      const done = auth.register(credentials);
+      const req = http.expectOne('/api/auth/register');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual(credentials);
+      req.flush(USER, { status: 201, statusText: 'Created' });
+      await done;
+
+      expect(auth.user()).toBeUndefined();
+    });
+
+    it('rejects with the HTTP error, so the page can tell "email taken" (409) apart', async () => {
+      const done = auth.register(credentials);
+      http
+        .expectOne('/api/auth/register')
+        .flush({ message: 'Email already registered' }, { status: 409, statusText: 'Conflict' });
+
+      await expect(done).rejects.toBeInstanceOf(HttpErrorResponse);
+      await expect(done).rejects.toMatchObject({ status: 409 });
+    });
+  });
+
+  describe('login (001-auth T3/T4)', () => {
+    const credentials = { email: USER.email, password: 'correct-horse' };
+
+    it('signs in, then loads the user (the cookie is httpOnly, so we ask /users/me)', async () => {
+      const done = auth.login(credentials);
+      const login = http.expectOne('/api/auth/login');
+      expect(login.request.method).toBe('POST');
+      expect(login.request.body).toEqual(credentials);
+      login.flush({ accessToken: 'jwt' });
+      // The second request starts only after the first one resolved.
+      (await vi.waitFor(() => http.expectOne('/api/users/me'))).flush(USER);
+      await done;
+
+      expect(auth.user()).toEqual(USER);
+      expect(auth.isSignedIn()).toBe(true);
+    });
+
+    it('rejects on wrong credentials and stays signed out', async () => {
+      const done = auth.login(credentials);
+      http
+        .expectOne('/api/auth/login')
+        .flush({ message: 'Invalid credentials' }, { status: 401, statusText: 'Unauthorized' });
+
+      await expect(done).rejects.toMatchObject({ status: 401 });
+      expect(auth.isSignedIn()).toBe(false);
+    });
   });
 });

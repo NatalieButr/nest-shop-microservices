@@ -1,7 +1,7 @@
 import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { Api } from '../api/api';
-import { usersMe } from '../api/functions';
-import { PublicUser } from '../api/models';
+import { authLogin, authRegister, usersMe } from '../api/functions';
+import { LoginDto, PublicUser, RegisterDto } from '../api/models';
 
 /**
  * Who is signed in (specs/001-auth, plan "State"). The session itself is the httpOnly cookie;
@@ -25,5 +25,16 @@ export class AuthService {
       // 401 = no session. 5xx / network: we can't tell, so act as signed out rather than block start-up.
       this.currentUser.set(null);
     }
+  }
+
+  /** Creates the account. Does not sign in: the API keeps register and login separate. Rejects with HttpErrorResponse. */
+  async register(credentials: RegisterDto): Promise<void> {
+    await this.api.invoke(authRegister, { body: credentials });
+  }
+
+  /** The gateway sets the session cookie; then we ask who we are. Rejects with HttpErrorResponse. */
+  async login(credentials: LoginDto): Promise<void> {
+    await this.api.invoke(authLogin, { body: credentials });
+    this.currentUser.set(await this.api.invoke(usersMe));
   }
 }

@@ -40,7 +40,7 @@ Nothing is stored in `localStorage`: the session is the httpOnly cookie, the app
 
 | Call | Success → UI | Error → UI |
 |---|---|---|
-| `POST /auth/register` | then `login` with the same credentials → catalog (AC-1.1) | 409 → "An account with this email already exists" + link to sign in (AC-1.3); 400 → field errors; other → "Something went wrong. Try again." |
+| `POST /auth/register` | then `login` with the same credentials → catalog (AC-1.1) | 409 → "An account with this email already exists" + link to sign in (AC-1.3); other (incl. 400: the browser checks the same rules first) → "Something went wrong. Try again." |
 | `POST /auth/login` | `user` ← `GET /users/me`, go to `returnUrl` or `/` (AC-2.1) | 401 → "Wrong email or password" (AC-2.2); other → generic error |
 | `POST /auth/logout` | `user` ← `null`, go to `/` (AC-3.1) | ignore errors: sign out locally anyway |
 | `GET /users/me` | `user` ← response | 401 → `user` ← `null` |
@@ -63,5 +63,6 @@ Calls to `/auth/*` and the start-up `/users/me` are skipped (their 401 is expect
 
 - **Typed reactive forms**, not template-driven: validators are plain functions and easy to unit-test.
 - **Sign-up = register + login** (two calls): the API keeps register and login separate on purpose.
-  If login fails right after register, show the sign-in page with the email filled in.
+  If login fails right after register, show the sign-in page with the email filled in
+  (passed in router navigation `state`, not in the URL: an email in a query string ends up in history and logs).
 - **No refresh token:** after 1 hour the next API call returns 401 and the interceptor handles it.

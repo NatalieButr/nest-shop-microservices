@@ -1,0 +1,34 @@
+:host {
+  display: flex;
+  gap: 10px;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-sm);
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.text ::ng-deep a {
+  color: inherit;
+  font-weight: 600;
+}
+
+:host(.alert--info) {
+  background: var(--color-info-soft);
+  color: var(--color-info);
+}
+
+:host(.alert--success) {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+:host(.alert--danger) {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}

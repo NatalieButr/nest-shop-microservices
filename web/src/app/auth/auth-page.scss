@@ -1,0 +1,80 @@
+// Shared by the sign-up and sign-in pages (web.pen, page "Auth").
+:host {
+  display: flex;
+  align-items: flex-start;
+  gap: 96px;
+  max-width: var(--container-max);
+  margin: 0 auto;
+  padding: var(--space-12) 96px;
+}
+
+.form-column {
+  display: flex;
+  flex: 0 1 400px;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.heading {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+h1 {
+  font-size: 32px;
+  line-height: 1.2;
+}
+
+.subtitle {
+  margin: 0;
+  color: var(--color-text-muted);
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+}
+
+.fields {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.switch {
+  margin: 0;
+  color: var(--color-text-muted);
+  font-size: 14px;
+}
+
+.explainer {
+  flex: 1;
+}
+
+@media (width < 1024px) {
+  :host {
+    justify-content: center;
+    padding: var(--space-8) var(--space-6);
+  }
+
+  .explainer {
+    display: none;
+  }
+}
+
+@media (width < 640px) {
+  :host {
+    padding: var(--space-6) var(--space-4);
+  }
+
+  .form-column {
+    flex-basis: 100%;
+  }
+
+  h1 {
+    font-size: 26px;
+  }
+}
