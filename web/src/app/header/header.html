@@ -1,0 +1,30 @@
+<a class="logo" routerLink="/">
+  <span class="logo-mark"><app-icon name="box" [size]="16" /></span>
+  <span class="logo-text">nest shop</span>
+</a>
+
+<nav class="nav" aria-label="Main">
+  <a
+    routerLink="/"
+    routerLinkActive="nav-link--active"
+    [routerLinkActiveOptions]="{ exact: true }"
+    ariaCurrentWhenActive="page"
+    class="nav-link"
+    >Catalog</a
+  >
+</nav>
+
+<div class="actions">
+  @if (user(); as user) {
+    <span class="account">
+      <app-icon name="circle-user-round" />
+      <span class="account-email">{{ user.email }}</span>
+    </span>
+    <button appButton kind="secondary" type="button" [loading]="signingOut()" (click)="signOut()">
+      Sign out
+    </button>
+  } @else {
+    <a appButton kind="ghost" routerLink="/sign-in">Sign in</a>
+    <a appButton routerLink="/sign-up">Sign up</a>
+  }
+</div>

@@ -1,0 +1,107 @@
+import { signal } from '@angular/core';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideRouter, Router } from '@angular/router';
+import { PublicUser } from '../api/models';
+import { AuthService } from '../auth/auth.service';
+import { Header } from './header';
+
+const USER: PublicUser = {
+  id: '7d2c3b4e-1f0a-4e2b-9c1d-2a3b4c5d6e7f',
+  email: 'natalie@example.com',
+  createdAt: '2026-12-01T10:00:00.000Z',
+};
+
+/** A promise the test resolves by hand, to look at the header while a request is in flight. */
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+/** 001-auth T5 — header, sign out (AC-3.1). */
+describe('Header', () => {
+  let fixture: ComponentFixture<Header>;
+  let header: HTMLElement;
+  let router: Router;
+  const user = signal<PublicUser | null | undefined>(null);
+  const auth = { user, logout: vi.fn<AuthService['logout']>() };
+
+  beforeEach(async () => {
+    user.set(null);
+    auth.logout.mockReset().mockImplementation(() => {
+      user.set(null);
+      return Promise.resolve();
+    });
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
+    });
+    router = TestBed.inject(Router);
+    vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
+
+    fixture = TestBed.createComponent(Header);
+    header = fixture.nativeElement as HTMLElement;
+    await fixture.whenStable();
+  });
+
+  const link = (text: string) =>
+    [...header.querySelectorAll('a')].find((a) => a.textContent?.trim() === text);
+  const signOutButton = () =>
+    [...header.querySelectorAll('button')].find((b) => b.textContent?.includes('Sign out'));
+
+  const signIn = async () => {
+    user.set(USER);
+    await fixture.whenStable();
+  };
+
+  /** Clicks and lets the async handler and change detection finish. */
+  const click = async (el: HTMLElement) => {
+    el.click();
+    await new Promise((r) => setTimeout(r));
+    await fixture.whenStable();
+  };
+
+  it('is the page banner with a link to the catalog', () => {
+    expect(header.getAttribute('role')).toBe('banner');
+    expect(link('nest shop')?.getAttribute('href')).toBe('/');
+    expect(link('Catalog')?.getAttribute('href')).toBe('/');
+  });
+
+  it('offers sign in and sign up to a signed-out visitor', () => {
+    expect(link('Sign in')?.getAttribute('href')).toBe('/sign-in');
+    expect(link('Sign up')?.getAttribute('href')).toBe('/sign-up');
+    expect(signOutButton()).toBeUndefined();
+  });
+
+  it('shows the email and "Sign out" to a signed-in user', async () => {
+    await signIn();
+
+    expect(header.textContent).toContain(USER.email);
+    expect(signOutButton()).toBeDefined();
+    expect(link('Sign in')).toBeUndefined();
+    expect(link('Sign up')).toBeUndefined();
+  });
+
+  it('signs out and opens the catalog (AC-3.1)', async () => {
+    await signIn();
+    await click(signOutButton()!);
+
+    expect(auth.logout).toHaveBeenCalledTimes(1);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/');
+    expect(link('Sign in')).toBeDefined();
+  });
+
+  it('ignores more clicks while signing out', async () => {
+    const logout = deferred();
+    auth.logout.mockReturnValue(logout.promise);
+    await signIn();
+
+    await click(signOutButton()!);
+    expect(signOutButton()?.disabled).toBe(true);
+    await click(signOutButton()!);
+    expect(auth.logout).toHaveBeenCalledTimes(1);
+
+    logout.resolve();
+    await fixture.whenStable();
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/');
+  });
+});

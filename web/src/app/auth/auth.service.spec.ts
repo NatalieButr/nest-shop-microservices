@@ -134,4 +134,33 @@ describe('AuthService', () => {
       expect(auth.isSignedIn()).toBe(false);
     });
   });
+
+  describe('logout (001-auth T5)', () => {
+    const signIn = async () => {
+      await loadSessionAnswering((req) => req.flush(USER));
+      expect(auth.isSignedIn()).toBe(true);
+    };
+
+    it('clears the cookie on the server and forgets the user (AC-3.1)', async () => {
+      await signIn();
+      const done = auth.logout();
+      const req = http.expectOne('/api/auth/logout');
+      expect(req.request.method).toBe('POST');
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      await done;
+
+      expect(auth.user()).toBeNull();
+    });
+
+    it('signs out locally even when the API fails', async () => {
+      await signIn();
+      const done = auth.logout();
+      http
+        .expectOne('/api/auth/logout')
+        .flush(null, { status: 503, statusText: 'Service Unavailable' });
+
+      await expect(done).resolves.toBeUndefined();
+      expect(auth.user()).toBeNull();
+    });
+  });
 });

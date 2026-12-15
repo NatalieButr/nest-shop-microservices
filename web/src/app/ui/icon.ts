@@ -1,6 +1,13 @@
 import { Component, input } from '@angular/core';
 
-export type IconName = 'circle-alert' | 'circle-check' | 'info' | 'loader-circle' | 'receipt';
+export type IconName =
+  | 'box'
+  | 'circle-alert'
+  | 'circle-check'
+  | 'circle-user-round'
+  | 'info'
+  | 'loader-circle'
+  | 'receipt';
 
 /** Lucide icons (ISC licence) used by the app, inlined: a handful of paths is cheaper than an icon library. */
 @Component({
@@ -19,6 +26,12 @@ export type IconName = 'circle-alert' | 'circle-check' | 'info' | 'loader-circle
       focusable="false"
     >
       @switch (name()) {
+        @case ('box') {
+          <path
+            d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"
+          />
+          <path d="m3.3 7 8.7 5 8.7-5M12 22V12" />
+        }
         @case ('circle-alert') {
           <circle cx="12" cy="12" r="10" />
           <path d="M12 8v4M12 16h.01" />
@@ -26,6 +39,11 @@ export type IconName = 'circle-alert' | 'circle-check' | 'info' | 'loader-circle
         @case ('circle-check') {
           <circle cx="12" cy="12" r="10" />
           <path d="m9 12 2 2 4-4" />
+        }
+        @case ('circle-user-round') {
+          <path d="M18 20a6 6 0 0 0-12 0" />
+          <circle cx="12" cy="10" r="4" />
+          <circle cx="12" cy="12" r="10" />
         }
         @case ('info') {
           <circle cx="12" cy="12" r="10" />

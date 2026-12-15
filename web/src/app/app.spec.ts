@@ -1,19 +1,23 @@
+import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { App } from './app';
+import { AuthService } from './auth/auth.service';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter([])],
+      providers: [provideRouter([]), { provide: AuthService, useValue: { user: signal(null) } }],
     }).compileComponents();
   });
 
-  it('renders the router outlet inside <main>', async () => {
+  it('renders the header, then the router outlet inside <main>', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
-    const main = (fixture.nativeElement as HTMLElement).querySelector('main');
+    const root = fixture.nativeElement as HTMLElement;
+    const main = root.querySelector('main');
     expect(main?.querySelector('router-outlet')).not.toBeNull();
+    expect(root.querySelector('app-header + main')).not.toBeNull();
   });
 });

@@ -1,6 +1,6 @@
 import { computed, inject, Injectable, Signal, signal } from '@angular/core';
 import { Api } from '../api/api';
-import { authLogin, authRegister, usersMe } from '../api/functions';
+import { authLogin, authLogout, authRegister, usersMe } from '../api/functions';
 import { LoginDto, PublicUser, RegisterDto } from '../api/models';
 
 /**
@@ -36,5 +36,16 @@ export class AuthService {
   async login(credentials: LoginDto): Promise<void> {
     await this.api.invoke(authLogin, { body: credentials });
     this.currentUser.set(await this.api.invoke(usersMe));
+  }
+
+  /** Never rejects: if the API fails, the user is still signed out in this tab (plan: "ignore errors"). */
+  async logout(): Promise<void> {
+    try {
+      await this.api.invoke(authLogout);
+    } catch {
+      // The cookie may survive until it expires; the next /users/me after a reload decides.
+    } finally {
+      this.currentUser.set(null);
+    }
   }
 }
