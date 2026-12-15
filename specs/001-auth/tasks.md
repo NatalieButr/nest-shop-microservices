@@ -11,7 +11,7 @@ acceptance criteria it covers.
   done when: guard unit tests pass, an external `returnUrl` is ignored.
 - [x] **T3.** Sign-up page (form, validators incl. passwords match, register + login) — covers AC-1.1–1.5 —
   done when: validator and component tests pass.
-- [ ] **T4.** Sign-in page (form, wrong credentials, "session expired" notice) — covers AC-2.1, 2.2 —
+- [x] **T4.** Sign-in page (form, wrong credentials, "session expired" notice) — covers AC-2.1, 2.2 —
   done when: component tests pass.
 - [ ] **T5.** Header with sign out — covers AC-3.1 — done when: component test passes.
 - [ ] **T6.** `sessionExpiredInterceptor` — covers AC-4.2 — done when: interceptor unit test passes.

@@ -1,0 +1,49 @@
+<section class="form-column" aria-labelledby="sign-in-title">
+  <header class="heading">
+    <h1 id="sign-in-title">Sign in</h1>
+    <p class="subtitle">Welcome back. Sign in to place orders and see their status.</p>
+  </header>
+
+  @switch (formError()) {
+    @case ('wrongCredentials') {
+      <app-alert tone="danger">Wrong email or password</app-alert>
+    }
+    @case ('failed') {
+      <app-alert tone="danger">Something went wrong. Try again.</app-alert>
+    }
+    @default {
+      @if (sessionExpired()) {
+        <app-alert tone="info">Your session has expired. Sign in again.</app-alert>
+      }
+    }
+  }
+
+  <form class="form" [formGroup]="form" (ngSubmit)="submit()">
+    <div class="fields">
+      <app-text-field
+        label="Email"
+        type="email"
+        autocomplete="email"
+        placeholder="you@example.com"
+        [control]="form.controls.email"
+        [messages]="messages.email"
+      />
+      <app-text-field
+        label="Password"
+        type="password"
+        autocomplete="current-password"
+        placeholder="Your password"
+        [control]="form.controls.password"
+        [messages]="messages.password"
+      />
+    </div>
+
+    <button appButton type="submit" [loading]="submitting()">
+      {{ submitting() ? 'Signing in…' : 'Sign in' }}
+    </button>
+  </form>
+
+  <p class="switch">No account yet? <a routerLink="/sign-up">Create one</a></p>
+</section>
+
+<app-order-explainer class="explainer" />

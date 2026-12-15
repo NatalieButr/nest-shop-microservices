@@ -9,4 +9,10 @@ export const routes: Routes = [
     canActivate: [guestGuard],
     loadComponent: () => import('./auth/sign-up/sign-up.page').then((m) => m.SignUpPage),
   },
+  {
+    path: 'sign-in',
+    title: 'Sign in · nest shop',
+    canActivate: [guestGuard],
+    loadComponent: () => import('./auth/sign-in/sign-in.page').then((m) => m.SignInPage),
+  },
 ];
