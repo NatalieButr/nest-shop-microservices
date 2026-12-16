@@ -1,0 +1,60 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.cover,
+.bar {
+  background: var(--color-surface);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.cover {
+  aspect-ratio: 384 / 150;
+}
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--space-4);
+}
+
+.bar {
+  border-radius: 4px;
+}
+
+.chip {
+  width: 72px;
+  height: 20px;
+}
+
+.name {
+  width: 60%;
+  height: 18px;
+}
+
+.text {
+  height: 14px;
+}
+
+.price {
+  width: 64px;
+  height: 22px;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cover,
+  .bar {
+    animation: none;
+  }
+}

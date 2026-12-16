@@ -1,0 +1,33 @@
+<article
+  class="card"
+  [attr.aria-labelledby]="nameId()"
+  [style.--cat]="'var(--color-cat-' + look().token + ')'"
+  [style.--cat-soft]="'var(--color-cat-' + look().token + '-soft)'"
+>
+  <div class="cover"><app-icon [name]="look().icon" [size]="56" /></div>
+
+  <div class="body">
+    <app-category-chip [category]="product().category" />
+    <h2 class="name" [id]="nameId()">{{ product().name }}</h2>
+    <p class="description">{{ product().description }}</p>
+
+    <div class="footer">
+      <span class="price">{{ product().price | money }}</span>
+      @if (inCart()) {
+        <a appButton kind="ghost" routerLink="/cart"
+          >In cart <app-icon name="check" [size]="16"
+        /></a>
+      } @else {
+        <button
+          appButton
+          kind="secondary"
+          type="button"
+          [attr.aria-describedby]="nameId()"
+          (click)="add.emit()"
+        >
+          Add to cart
+        </button>
+      }
+    </div>
+  </div>
+</article>

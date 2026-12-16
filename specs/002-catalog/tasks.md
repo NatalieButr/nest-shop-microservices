@@ -9,7 +9,7 @@ acceptance criteria it covers.
   done when: unit tests for `$4.99`, `$1,000.00` and every category pass.
 - [x] **T2.** `CatalogService` with `resource()` (loading, error, `reload`) — covers AC-1.2 —
   done when: unit tests for 200, 503 and reload pass.
-- [ ] **T3.** `CategoryChip`, `ProductCard` (default, in cart), `ProductCardSkeleton` — covers AC-1.1, 2.2 —
+- [x] **T3.** `CategoryChip`, `ProductCard` (default, in cart), `ProductCardSkeleton` — covers AC-1.1, 2.2 —
   done when: component tests pass and the card matches the design in the browser.
 - [ ] **T4.** `CatalogPage` on `/`: grid 3 / 2 / 1, loading skeletons, error with "Try again" — covers AC-1.1–1.3 —
   done when: component tests pass.
