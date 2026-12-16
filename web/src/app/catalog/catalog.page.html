@@ -18,12 +18,7 @@
     </ul>
   }
   @case ('error') {
-    <section class="error" role="alert" aria-labelledby="catalog-error-title">
-      <span class="error-icon"><app-icon name="cloud-off" [size]="28" /></span>
-      <h2 id="catalog-error-title">Could not load products</h2>
-      <p>Check your connection and try again.</p>
-      <button appButton kind="secondary" type="button" (click)="catalog.reload()">Try again</button>
-    </section>
+    <app-load-error heading="Could not load products" (retry)="catalog.reload()" />
   }
   @default {
     <ul class="grid" role="list" aria-label="Products">

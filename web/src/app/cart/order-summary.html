@@ -1,0 +1,21 @@
+<h2 id="order-summary-title">Order summary</h2>
+
+<dl>
+  <div class="row">
+    <dt>Items</dt>
+    <dd>{{ count() }}</dd>
+  </div>
+  <div class="row total">
+    <dt>Total</dt>
+    <dd>{{ total() | money }}</dd>
+  </div>
+</dl>
+
+<a appButton routerLink="/checkout">Place order</a>
+
+@if (!signedIn()) {
+  <p class="note">
+    <app-icon name="lock" [size]="16" />
+    You'll sign in before paying. Your cart stays as it is.
+  </p>
+}

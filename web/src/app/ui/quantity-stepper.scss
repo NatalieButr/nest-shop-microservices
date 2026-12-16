@@ -1,0 +1,38 @@
+// web.pen "Cart": 120×40, border-strong, radius-sm; − and + 40×40, value in mono.
+:host {
+  display: inline-flex;
+  align-items: center;
+  width: 120px;
+  height: 40px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: var(--radius-sm);
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text);
+  cursor: pointer;
+
+  &:hover:not([aria-disabled]) {
+    background: var(--color-surface);
+  }
+
+  &[aria-disabled] {
+    color: var(--color-border-strong);
+    cursor: default;
+  }
+}
+
+output {
+  flex: 1;
+  font: 500 16px / 1 var(--font-mono);
+  text-align: center;
+}

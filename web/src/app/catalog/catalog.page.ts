@@ -1,7 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { CartService } from '../cart/cart.service';
-import { Button } from '../ui/button';
-import { Icon } from '../ui/icon';
+import { LoadError } from '../ui/load-error';
 import { CatalogService } from './catalog.service';
 import { ProductCard } from './product-card';
 import { ProductCardSkeleton } from './product-card-skeleton';
@@ -9,7 +8,7 @@ import { ProductCardSkeleton } from './product-card-skeleton';
 /** specs/002-catalog US-1. Public: no account needed to browse. */
 @Component({
   selector: 'app-catalog-page',
-  imports: [Button, Icon, ProductCard, ProductCardSkeleton],
+  imports: [LoadError, ProductCard, ProductCardSkeleton],
   templateUrl: './catalog.page.html',
   styleUrl: './catalog.page.scss',
 })

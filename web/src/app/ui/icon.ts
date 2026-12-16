@@ -12,9 +12,13 @@ export type IconName =
   | 'info'
   | 'key-round'
   | 'loader-circle'
+  | 'lock'
+  | 'minus'
+  | 'plus'
   | 'receipt'
   | 'shopping-bag'
-  | 'ticket';
+  | 'ticket'
+  | 'trash-2';
 
 /** Lucide icons (ISC licence) used by the app, inlined: a handful of paths is cheaper than an icon library. */
 @Component({
@@ -83,6 +87,16 @@ export type IconName =
         @case ('loader-circle') {
           <path d="M21 12a9 9 0 1 1-6.219-8.56" />
         }
+        @case ('lock') {
+          <rect width="18" height="11" x="3" y="11" rx="2" ry="2" />
+          <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+        }
+        @case ('minus') {
+          <path d="M5 12h14" />
+        }
+        @case ('plus') {
+          <path d="M5 12h14M12 5v14" />
+        }
         @case ('receipt') {
           <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
           <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11" />
@@ -98,6 +112,10 @@ export type IconName =
             d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"
           />
           <path d="M13 5v2M13 17v2M13 11v2" />
+        }
+        @case ('trash-2') {
+          <path d="M10 11v6M14 11v6M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M3 6h18" />
+          <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" />
         }
       }
     </svg>

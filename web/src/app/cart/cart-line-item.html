@@ -1,0 +1,28 @@
+<div class="cover"><app-icon [name]="look().icon" [size]="28" /></div>
+
+<div class="info">
+  <h2 class="name">{{ item().product.name }}</h2>
+  <p class="meta">{{ look().label }} · {{ item().product.price | money }} each</p>
+  @if (item().quantity >= max) {
+    <p class="note">Max {{ max }} per product</p>
+  }
+</div>
+
+<app-quantity-stepper
+  class="stepper"
+  [value]="item().quantity"
+  [max]="max"
+  [label]="'Quantity, ' + item().product.name"
+  (valueChange)="quantityChange.emit($event)"
+/>
+
+<span class="total">{{ item().lineTotal | money }}</span>
+
+<button
+  class="remove"
+  type="button"
+  [attr.aria-label]="'Remove ' + item().product.name"
+  (click)="remove.emit()"
+>
+  <app-icon name="trash-2" [size]="20" />
+</button>

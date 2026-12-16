@@ -9,7 +9,7 @@ acceptance criteria it covers.
   prune unknown products when the catalog is ready — covers AC-1.1, 1.3, 2.1, 2.2 — done when: unit tests pass.
 - [x] **T2.** `CartService` persistence in `localStorage` (validated read, write on change); clear on sign-out in
   `Header` — covers AC-3.1, 3.2 — done when: unit and header tests pass.
-- [ ] **T3.** `QuantityStepper`, `CartLineItem`, `OrderSummary`; `EmptyState` and `LoadError` in `ui/` —
+- [x] **T3.** `QuantityStepper`, `CartLineItem`, `OrderSummary`; `EmptyState` and `LoadError` in `ui/` —
   covers AC-1.1, 2.1, 2.2 — done when: component tests pass and they match the design in the browser.
 - [ ] **T4.** `CartPage` on `/cart`: lines + summary, empty state, loading / error, two columns from 1024px —
   covers AC-1.1, 1.2 — done when: component tests pass.
