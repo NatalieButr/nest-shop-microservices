@@ -7,7 +7,7 @@ acceptance criteria it covers.
 
 - [x] **T1.** `formatMoney` + `money` pipe, `CATEGORIES` (label, icon, colour token) — covers AC-1.1 —
   done when: unit tests for `$4.99`, `$1,000.00` and every category pass.
-- [ ] **T2.** `CatalogService` with `resource()` (loading, error, `reload`) — covers AC-1.2 —
+- [x] **T2.** `CatalogService` with `resource()` (loading, error, `reload`) — covers AC-1.2 —
   done when: unit tests for 200, 503 and reload pass.
 - [ ] **T3.** `CategoryChip`, `ProductCard` (default, in cart), `ProductCardSkeleton` — covers AC-1.1, 2.2 —
   done when: component tests pass and the card matches the design in the browser.

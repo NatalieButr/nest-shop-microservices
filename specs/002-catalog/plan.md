@@ -27,8 +27,9 @@ Colours come from the `--color-cat-<token>` / `--color-cat-<token>-soft` CSS var
 ## State
 
 - **`CatalogService`** (`providedIn: 'root'`): `products` = Angular `resource()` whose loader calls `productsFindAll`
-  through the generated client. It loads once per app (not on every visit to `/`), exposes `value`, `status`,
-  `error` as signals, and `reload()` for "Try again". The cart (003) reads the same products: names and prices
+  through the generated client. It loads once per app (not on every visit to `/`) and exposes
+  `products` (empty while loading or after an error: the resource's `value()` throws in the error state),
+  `status` (`loading | error | ready`), `reload()` for "Try again" and `find(id)` for the cart. The cart (003) reads the same products: names and prices
   always come from the current catalog (003 AC-1.3).
 - **`CartService`** (`providedIn: 'root'`), the part 002 needs: `lines` signal of `{ productId, quantity }`,
   `add(productId)` (quantity 1; no-op if already there), `has(productId)`, `count` = sum of quantities.
