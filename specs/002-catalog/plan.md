@@ -31,7 +31,7 @@ Colours come from the `--color-cat-<token>` / `--color-cat-<token>-soft` CSS var
   `products` (empty while loading or after an error: the resource's `value()` throws in the error state),
   `status` (`loading | error | ready`), `reload()` for "Try again" and `find(id)` for the cart. The cart (003) reads the same products: names and prices
   always come from the current catalog (003 AC-1.3).
-- **`CartService`** (`providedIn: 'root'`), the part 002 needs: `lines` signal of `{ productId, quantity }`,
+- **`CartService`** (`cart/cart.service.ts`, `providedIn: 'root'`), the part 002 needs: `lines` signal of `{ productId, quantity }`,
   `add(productId)` (quantity 1; no-op if already there), `has(productId)`, `count` = sum of quantities.
   003 adds quantities, remove, `localStorage` and clearing on sign-out.
 - Money: `formatMoney(cents)` with `Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' })`
@@ -71,7 +71,8 @@ with `prefers-reduced-motion`.
   going back to `/` shows it at once. A reload of the page loads it again.
 - **The "In cart ✓" link points to `/cart`, which 003 adds.** Until then that link has no route; 003 is the next feature.
 - **Header on mobile:** the design shows a menu button (`Catalog — mobile`), but no spec says what the menu holds.
-  Not part of 002; see open questions.
+  Not part of 002; see open questions. Until then, below 640px the "Catalog" link is hidden (the logo links there too)
+  and below 440px the logo text is visually hidden, so logo, cart, "Sign in" and "Sign up" fit on a 375px phone.
 
 ## Open questions
 

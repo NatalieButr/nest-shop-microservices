@@ -3,6 +3,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { PublicUser } from '../api/models';
 import { AuthService } from '../auth/auth.service';
+import { CartService } from '../cart/cart.service';
 import { Header } from './header';
 
 const USER: PublicUser = {
@@ -103,5 +104,33 @@ describe('Header', () => {
     logout.resolve();
     await fixture.whenStable();
     expect(router.navigateByUrl).toHaveBeenCalledWith('/');
+  });
+
+  describe('cart button (002-catalog T5, AC-2.1)', () => {
+    const cartLink = () => header.querySelector<HTMLAnchorElement>('a[href="/cart"]');
+
+    it('links to the cart, without a count while it is empty', () => {
+      expect(cartLink()?.getAttribute('aria-label')).toBe('Cart, empty');
+      expect(cartLink()?.querySelector('.cart-count')).toBeNull();
+    });
+
+    it('shows how many items are in the cart', async () => {
+      const cart = TestBed.inject(CartService);
+      cart.add('b1f8c1de-0d8b-4f6e-9a51-6c1f5d1c2a01');
+      await fixture.whenStable();
+      expect(cartLink()?.querySelector('.cart-count')?.textContent?.trim()).toBe('1');
+      expect(cartLink()?.getAttribute('aria-label')).toBe('Cart, 1 item');
+
+      cart.add('b1f8c1de-0d8b-4f6e-9a51-6c1f5d1c2a02');
+      await fixture.whenStable();
+      expect(cartLink()?.querySelector('.cart-count')?.textContent?.trim()).toBe('2');
+      expect(cartLink()?.getAttribute('aria-label')).toBe('Cart, 2 items');
+    });
+
+    it('is there for signed-in users too', async () => {
+      await signIn();
+
+      expect(cartLink()).not.toBeNull();
+    });
   });
 });

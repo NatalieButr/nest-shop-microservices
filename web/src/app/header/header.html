@@ -15,6 +15,12 @@
 </nav>
 
 <div class="actions">
+  <a class="cart" routerLink="/cart" [attr.aria-label]="cartLabel()">
+    <app-icon name="shopping-bag" />
+    @if (cartCount() > 0) {
+      <span class="cart-count" aria-hidden="true">{{ cartCount() }}</span>
+    }
+  </a>
   @if (user(); as user) {
     <span class="account">
       <app-icon name="circle-user-round" />

@@ -58,6 +58,34 @@
   gap: var(--space-2);
 }
 
+.cart {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+
+  &:hover {
+    background: var(--color-surface);
+  }
+}
+
+.cart-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: var(--radius-full);
+  background: var(--color-accent);
+  color: var(--color-on-accent);
+  font: 600 12px / 1 var(--font-body);
+}
+
 .account {
   display: inline-flex;
   align-items: center;
@@ -94,5 +122,17 @@
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
+  }
+}
+
+// Logo, cart, "Sign in" and "Sign up" don't fit on a phone: keep the mark, the name stays for screen readers.
+// Until the mobile menu (002 plan, open questions) takes some of these out.
+@media (width < 440px) {
+  .logo-text {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
   }
 }

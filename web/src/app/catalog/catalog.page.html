@@ -28,7 +28,13 @@
   @default {
     <ul class="grid" role="list" aria-label="Products">
       @for (product of catalog.products(); track product.id) {
-        <li><app-product-card [product]="product" /></li>
+        <li>
+          <app-product-card
+            [product]="product"
+            [inCart]="cart.has(product.id)"
+            (add)="cart.add(product.id)"
+          />
+        </li>
       }
     </ul>
   }

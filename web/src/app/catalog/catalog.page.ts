@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { CartService } from '../cart/cart.service';
 import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';
 import { CatalogService } from './catalog.service';
@@ -14,6 +15,7 @@ import { ProductCardSkeleton } from './product-card-skeleton';
 })
 export class CatalogPage {
   protected readonly catalog = inject(CatalogService);
+  protected readonly cart = inject(CartService);
   /** Six placeholders: two rows on desktop, like the design. */
   protected readonly skeletons = [1, 2, 3, 4, 5, 6];
 }

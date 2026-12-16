@@ -1,11 +1,12 @@
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
+import { CartService } from '../cart/cart.service';
 import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';
 
 /**
- * web.pen "Header" (signed-out / signed-in). Cart (003) and "My orders" (004) are added with their features.
+ * web.pen "Header" (signed-out / signed-in, cart count). "My orders" comes with 005.
  * While the user is not known yet (undefined) it renders as signed out; start-up waits for the session anyway.
  */
 @Component({
@@ -20,6 +21,13 @@ export class Header {
   private readonly router = inject(Router);
 
   protected readonly user = this.auth.user;
+  protected readonly cartCount = inject(CartService).count;
+  /** The badge is decoration; the link says the count in words. */
+  protected readonly cartLabel = computed(() => {
+    const count = this.cartCount();
+    if (count === 0) return 'Cart, empty';
+    return `Cart, ${count} ${count === 1 ? 'item' : 'items'}`;
+  });
   protected readonly signingOut = signal(false);
 
   /** AC-3.1: sign out, then the catalog (the current page may need a session). */

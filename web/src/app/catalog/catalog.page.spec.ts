@@ -2,6 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ProductCategory, ProductView } from '../api/models';
+import { CartService } from '../cart/cart.service';
 import { CatalogPage } from './catalog.page';
 import { CatalogService, CatalogStatus } from './catalog.service';
 
@@ -85,5 +86,19 @@ describe('CatalogPage', () => {
     );
     retry!.click();
     expect(catalog.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('adds a product to the cart, and its card then links to the cart (AC-2.1, AC-2.2)', async () => {
+    await show('ready', PRODUCTS);
+    const [linea, gift] = page.querySelectorAll('app-product-card');
+
+    [...linea.querySelectorAll('button')]
+      .find((b) => b.textContent?.trim() === 'Add to cart')!
+      .click();
+    await fixture.whenStable();
+
+    expect(TestBed.inject(CartService).has(PRODUCTS[0].id)).toBe(true);
+    expect(linea.querySelector('a[href="/cart"]')?.textContent).toContain('In cart');
+    expect(gift.querySelector('a[href="/cart"]')).toBeNull();
   });
 });
