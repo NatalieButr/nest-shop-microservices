@@ -5,9 +5,13 @@ export type IconName =
   | 'circle-alert'
   | 'circle-check'
   | 'circle-user-round'
+  | 'gift'
+  | 'graduation-cap'
   | 'info'
+  | 'key-round'
   | 'loader-circle'
-  | 'receipt';
+  | 'receipt'
+  | 'ticket';
 
 /** Lucide icons (ISC licence) used by the app, inlined: a handful of paths is cheaper than an icon library. */
 @Component({
@@ -45,9 +49,26 @@ export type IconName =
           <circle cx="12" cy="10" r="4" />
           <circle cx="12" cy="12" r="10" />
         }
+        @case ('gift') {
+          <rect x="3" y="7" width="18" height="4" rx="1" />
+          <path d="M12 7v14M20 11v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8" />
+          <path d="M7.5 7a1 1 0 0 1 0-5A4.8 8 0 0 1 12 7a4.8 8 0 0 1 4.5-5 1 1 0 0 1 0 5" />
+        }
+        @case ('graduation-cap') {
+          <path
+            d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"
+          />
+          <path d="M22 10v6M6 12.5V16a6 3 0 0 0 12 0v-3.5" />
+        }
         @case ('info') {
           <circle cx="12" cy="12" r="10" />
           <path d="M12 16v-4M12 8h.01" />
+        }
+        @case ('key-round') {
+          <path
+            d="M2.586 17.414A2 2 0 0 0 2 18.828V21a1 1 0 0 0 1 1h3a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h1a1 1 0 0 0 1-1v-1a1 1 0 0 1 1-1h.172a2 2 0 0 0 1.414-.586l.814-.814a6.5 6.5 0 1 0-4-4z"
+          />
+          <circle cx="16.5" cy="7.5" r=".5" fill="currentColor" />
         }
         @case ('loader-circle') {
           <path d="M21 12a9 9 0 1 1-6.219-8.56" />
@@ -55,6 +76,12 @@ export type IconName =
         @case ('receipt') {
           <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z" />
           <path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8M12 17.5v-11" />
+        }
+        @case ('ticket') {
+          <path
+            d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z"
+          />
+          <path d="M13 5v2M13 17v2M13 11v2" />
         }
       }
     </svg>
