@@ -4,6 +4,7 @@ import { provideRouter, Router } from '@angular/router';
 import { PublicUser } from '../api/models';
 import { AuthService } from '../auth/auth.service';
 import { CartService } from '../cart/cart.service';
+import { fakeCatalog, GIFT_CARD_25, ICON_PACK } from '../../testing/catalog';
 import { Header } from './header';
 
 const USER: PublicUser = {
@@ -34,7 +35,11 @@ describe('Header', () => {
       return Promise.resolve();
     });
     TestBed.configureTestingModule({
-      providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
+      providers: [
+        provideRouter([]),
+        { provide: AuthService, useValue: auth },
+        fakeCatalog().provider,
+      ],
     });
     router = TestBed.inject(Router);
     vi.spyOn(router, 'navigateByUrl').mockResolvedValue(true);
@@ -116,12 +121,12 @@ describe('Header', () => {
 
     it('shows how many items are in the cart', async () => {
       const cart = TestBed.inject(CartService);
-      cart.add('b1f8c1de-0d8b-4f6e-9a51-6c1f5d1c2a01');
+      cart.add(ICON_PACK.id);
       await fixture.whenStable();
       expect(cartLink()?.querySelector('.cart-count')?.textContent?.trim()).toBe('1');
       expect(cartLink()?.getAttribute('aria-label')).toBe('Cart, 1 item');
 
-      cart.add('b1f8c1de-0d8b-4f6e-9a51-6c1f5d1c2a02');
+      cart.add(GIFT_CARD_25.id);
       await fixture.whenStable();
       expect(cartLink()?.querySelector('.cart-count')?.textContent?.trim()).toBe('2');
       expect(cartLink()?.getAttribute('aria-label')).toBe('Cart, 2 items');
