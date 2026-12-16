@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import { ANGULAR_COURSE, fakeCatalog, GIFT_CARD_25, ICON_PACK } from '../../testing/catalog';
-import { CartService, MAX_QUANTITY } from './cart.service';
+import { CART_STORAGE_KEY, CartService, MAX_QUANTITY } from './cart.service';
 
 /** 002-catalog T5 (add, has, count) and 003-cart T1 (quantities, remove, joined items, prune). */
 describe('CartService', () => {
@@ -131,6 +131,90 @@ describe('CartService', () => {
         catalog.products.set([]);
         TestBed.tick();
         expect(cart.lines()).toEqual([{ productId: ICON_PACK.id, quantity: 1 }]);
+      }
+    });
+  });
+
+  describe('survives a reload: localStorage (003 AC-3.1)', () => {
+    /** A new CartService, as after a page reload. */
+    const reload = () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({ providers: [fakeCatalog().provider] });
+      return TestBed.inject(CartService);
+    };
+    const stored = () => JSON.parse(localStorage.getItem(CART_STORAGE_KEY) ?? 'null') as unknown;
+
+    it('saves every change', () => {
+      cart.add(ICON_PACK.id);
+      cart.setQuantity(ICON_PACK.id, 3);
+      TestBed.tick();
+
+      expect(stored()).toEqual([{ productId: ICON_PACK.id, quantity: 3 }]);
+    });
+
+    it('restores the saved cart', () => {
+      cart.add(ICON_PACK.id);
+      cart.add(GIFT_CARD_25.id);
+      cart.setQuantity(GIFT_CARD_25.id, 2);
+      TestBed.tick();
+
+      expect(reload().lines()).toEqual([
+        { productId: ICON_PACK.id, quantity: 1 },
+        { productId: GIFT_CARD_25.id, quantity: 2 },
+      ]);
+    });
+
+    it('starts empty when the saved value is not JSON', () => {
+      localStorage.setItem(CART_STORAGE_KEY, '{not json');
+
+      expect(reload().lines()).toEqual([]);
+    });
+
+    it('starts empty when the saved value is not a list', () => {
+      localStorage.setItem(CART_STORAGE_KEY, JSON.stringify({ productId: ICON_PACK.id }));
+
+      expect(reload().lines()).toEqual([]);
+    });
+
+    it('keeps only valid lines: anyone can edit localStorage', () => {
+      localStorage.setItem(
+        CART_STORAGE_KEY,
+        JSON.stringify([
+          { productId: ICON_PACK.id, quantity: 2 },
+          { productId: ICON_PACK.id, quantity: 5 },
+          { productId: GIFT_CARD_25.id, quantity: 0 },
+          { productId: GIFT_CARD_25.id, quantity: MAX_QUANTITY + 1 },
+          { productId: GIFT_CARD_25.id, quantity: 1.5 },
+          { productId: '', quantity: 1 },
+          { quantity: 1 },
+          null,
+          'text',
+          { productId: ANGULAR_COURSE.id, quantity: MAX_QUANTITY },
+        ]),
+      );
+
+      expect(reload().lines()).toEqual([
+        { productId: ICON_PACK.id, quantity: 2 },
+        { productId: ANGULAR_COURSE.id, quantity: MAX_QUANTITY },
+      ]);
+    });
+
+    it('still works when the browser blocks storage', () => {
+      vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+        throw new DOMException('denied', 'SecurityError');
+      });
+      vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+        throw new DOMException('denied', 'SecurityError');
+      });
+
+      try {
+        const fresh = reload();
+        fresh.add(ICON_PACK.id);
+        TestBed.tick();
+
+        expect(fresh.lines()).toEqual([{ productId: ICON_PACK.id, quantity: 1 }]);
+      } finally {
+        vi.restoreAllMocks();
       }
     });
   });

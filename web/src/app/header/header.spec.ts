@@ -96,6 +96,16 @@ describe('Header', () => {
     expect(link('Sign in')).toBeDefined();
   });
 
+  it('empties the cart on sign out: shared devices (003-cart AC-3.2)', async () => {
+    const cart = TestBed.inject(CartService);
+    await signIn();
+    cart.add(ICON_PACK.id);
+
+    await click(signOutButton()!);
+
+    expect(cart.lines()).toEqual([]);
+  });
+
   it('ignores more clicks while signing out', async () => {
     const logout = deferred();
     auth.logout.mockReturnValue(logout.promise);

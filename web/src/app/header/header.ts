@@ -21,7 +21,8 @@ export class Header {
   private readonly router = inject(Router);
 
   protected readonly user = this.auth.user;
-  protected readonly cartCount = inject(CartService).count;
+  private readonly cart = inject(CartService);
+  protected readonly cartCount = this.cart.count;
   /** The badge is decoration; the link says the count in words. */
   protected readonly cartLabel = computed(() => {
     const count = this.cartCount();
@@ -30,12 +31,14 @@ export class Header {
   });
   protected readonly signingOut = signal(false);
 
-  /** AC-3.1: sign out, then the catalog (the current page may need a session). */
+  /** 001 AC-3.1: sign out, then the catalog (the current page may need a session). */
   protected async signOut(): Promise<void> {
     if (this.signingOut()) return;
     this.signingOut.set(true);
     try {
       await this.auth.logout();
+      // 003 AC-3.2: shared devices. Not on an expired session: the user didn't ask to leave.
+      this.cart.clear();
       await this.router.navigateByUrl('/');
     } finally {
       this.signingOut.set(false);
