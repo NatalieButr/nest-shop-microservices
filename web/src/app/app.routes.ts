@@ -4,6 +4,12 @@ import { guestGuard } from './auth/auth.guards';
 // Filled feature by feature (specs/001-005): /sign-up, /sign-in, '' (catalog), /cart, /orders, /orders/:id.
 export const routes: Routes = [
   {
+    path: '',
+    pathMatch: 'full',
+    title: 'Catalog · nest shop',
+    loadComponent: () => import('./catalog/catalog.page').then((m) => m.CatalogPage),
+  },
+  {
     path: 'sign-up',
     title: 'Create an account · nest shop',
     canActivate: [guestGuard],

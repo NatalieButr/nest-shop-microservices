@@ -30,6 +30,7 @@
 
 .logo-text {
   font: 600 18px / 1 var(--font-heading);
+  white-space: nowrap;
 }
 
 .nav {
@@ -52,6 +53,7 @@
 
 .actions {
   display: flex;
+  margin-left: auto;
   align-items: center;
   gap: var(--space-2);
 }
@@ -77,6 +79,11 @@
   :host {
     gap: var(--space-4);
     padding: 0 var(--space-4);
+  }
+
+  // No room next to the actions; the logo links to the catalog too. A mobile menu is an open question (002 plan).
+  .nav {
+    display: none;
   }
 
   // The icon stays; the email is still read by screen readers.

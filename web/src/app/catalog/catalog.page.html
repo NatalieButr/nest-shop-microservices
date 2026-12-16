@@ -1,0 +1,35 @@
+<header class="heading">
+  <h1>Digital goods, delivered</h1>
+  <p class="subtitle">
+    Gift cards, courses, licences and tickets. Pay once, the order is confirmed in seconds.
+  </p>
+</header>
+
+<p class="visually-hidden" role="status">
+  {{ catalog.status() === 'loading' ? 'Loading products' : '' }}
+</p>
+
+@switch (catalog.status()) {
+  @case ('loading') {
+    <ul class="grid" role="list" aria-busy="true" aria-label="Products">
+      @for (n of skeletons; track n) {
+        <li><app-product-card-skeleton /></li>
+      }
+    </ul>
+  }
+  @case ('error') {
+    <section class="error" role="alert" aria-labelledby="catalog-error-title">
+      <span class="error-icon"><app-icon name="cloud-off" [size]="28" /></span>
+      <h2 id="catalog-error-title">Could not load products</h2>
+      <p>Check your connection and try again.</p>
+      <button appButton kind="secondary" type="button" (click)="catalog.reload()">Try again</button>
+    </section>
+  }
+  @default {
+    <ul class="grid" role="list" aria-label="Products">
+      @for (product of catalog.products(); track product.id) {
+        <li><app-product-card [product]="product" /></li>
+      }
+    </ul>
+  }
+}
