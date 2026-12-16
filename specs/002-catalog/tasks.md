@@ -15,5 +15,5 @@ acceptance criteria it covers.
   done when: component tests pass.
 - [x] **T5.** `CartService` (add, has, count), "Add to cart" wired, cart button with count in `Header` — covers AC-2.1, 2.2 —
   done when: unit and component tests pass.
-- [ ] **T6.** e2e: 8 cards, columns at 1280 / 800 / 375, add to cart → count 1 → "In cart" — covers AC-1.1, 1.3, 2.1, 2.2 —
+- [x] **T6.** e2e: 8 cards, columns at 1280 / 800 / 375, add to cart → count 1 → "In cart" — covers AC-1.1, 1.3, 2.1, 2.2 —
   done when: green in CI.
