@@ -3,6 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { PublicUser } from '../api/models';
 import { AuthService } from './auth.service';
+import { SESSION_CHECK } from './session-check';
 
 const USER: PublicUser = {
   id: '7d2c3b4e-1f0a-4e2b-9c1d-2a3b4c5d6e7f',
@@ -160,6 +161,50 @@ describe('AuthService', () => {
         .flush(null, { status: 503, statusText: 'Service Unavailable' });
 
       await expect(done).resolves.toBeUndefined();
+      expect(auth.user()).toBeNull();
+    });
+  });
+
+  describe('session checks (001-auth T6)', () => {
+    const credentials = { email: USER.email, password: 'correct-horse' };
+
+    /** Its 401s are expected answers, so sessionExpiredInterceptor must not redirect on them. */
+    const markedAsSessionCheck = (req: ReturnType<HttpTestingController['expectOne']>) =>
+      req.request.context.get(SESSION_CHECK);
+
+    it('marks every auth call', async () => {
+      const loaded = auth.loadSession();
+      const me = http.expectOne('/api/users/me');
+      expect(markedAsSessionCheck(me)).toBe(true);
+      me.flush(null, { status: 401, statusText: 'Unauthorized' });
+      await loaded;
+
+      const registered = auth.register(credentials);
+      const register = http.expectOne('/api/auth/register');
+      expect(markedAsSessionCheck(register)).toBe(true);
+      register.flush(USER);
+      await registered;
+
+      const loggedIn = auth.login(credentials);
+      const login = http.expectOne('/api/auth/login');
+      expect(markedAsSessionCheck(login)).toBe(true);
+      login.flush({ accessToken: 'jwt' });
+      const meAfterLogin = await vi.waitFor(() => http.expectOne('/api/users/me'));
+      expect(markedAsSessionCheck(meAfterLogin)).toBe(true);
+      meAfterLogin.flush(USER);
+      await loggedIn;
+
+      const loggedOut = auth.logout();
+      const logout = http.expectOne('/api/auth/logout');
+      expect(markedAsSessionCheck(logout)).toBe(true);
+      logout.flush(null, { status: 204, statusText: 'No Content' });
+      await loggedOut;
+    });
+
+    it('clearSession() forgets the user without calling the API', async () => {
+      await loadSessionAnswering((req) => req.flush(USER));
+      auth.clearSession();
+
       expect(auth.user()).toBeNull();
     });
   });

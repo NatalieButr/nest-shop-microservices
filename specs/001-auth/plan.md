@@ -47,7 +47,10 @@ Nothing is stored in `localStorage`: the session is the httpOnly cookie, the app
 
 `sessionExpiredInterceptor`: any **other** call that answers 401 → `user` ← `null`,
 navigate to `/sign-in?reason=expired&returnUrl=<current page>` (AC-4.2).
-Calls to `/auth/*` and the start-up `/users/me` are skipped (their 401 is expected).
+Calls whose 401 is an expected answer (`/auth/*`, `/users/me`) are skipped: `AuthService` marks them
+with the `SESSION_CHECK` `HttpContextToken` at the call site (not a URL list that a new endpoint can miss).
+Only the first of several parallel 401s acts (the user is already signed out for the rest);
+the error still reaches the caller.
 
 ## Testing
 

@@ -8,14 +8,14 @@ import {
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
 import { AuthService } from './auth/auth.service';
+import { sessionExpiredInterceptor } from './auth/session-expired.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [
     provideBrowserGlobalErrorListeners(),
     provideRouter(routes, withComponentInputBinding()),
     // Same origin as /api (dev proxy, nginx in Docker): the session cookie is sent automatically.
-    // 001-auth adds sessionExpiredInterceptor here.
-    provideHttpClient(withFetch(), withInterceptors([])),
+    provideHttpClient(withFetch(), withInterceptors([sessionExpiredInterceptor])),
     // Start-up waits for the session, so a reload never flashes the signed-out UI (AC-2.3).
     provideAppInitializer(() => inject(AuthService).loadSession()),
   ],
