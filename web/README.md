@@ -46,13 +46,13 @@ ng test
 
 ## Running end-to-end tests
 
-For end-to-end (e2e) testing, run:
+Browser e2e with [Playwright](https://playwright.dev/) (`e2e/`) runs against the whole stack, served by nginx:
 
 ```bash
-ng e2e
+npm --prefix .. run stack:up        # from the repo root: build and start everything
+npx playwright install chromium     # once
+npm run e2e                         # E2E_WEB_URL overrides http://localhost:8080
 ```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
 
 ## Additional Resources
 

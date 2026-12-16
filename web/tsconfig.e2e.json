@@ -1,0 +1,9 @@
+/* Playwright e2e (e2e/) and its config: Node, not the browser app. Playwright compiles them itself; this is for tsc and the IDE. */
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "types": ["node"]
+  },
+  "include": ["e2e/**/*.ts", "playwright.config.ts"]
+}

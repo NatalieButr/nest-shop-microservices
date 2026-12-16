@@ -15,4 +15,4 @@ acceptance criteria it covers.
   done when: component tests pass.
 - [x] **T5.** Header with sign out — covers AC-3.1 — done when: component test passes.
 - [x] **T6.** `sessionExpiredInterceptor` — covers AC-4.2 — done when: interceptor unit test passes.
-- [ ] **T7.** e2e: sign up → sign out → sign in — covers AC-1.1, 2.1, 3.1 — done when: green in CI.
+- [x] **T7.** e2e: sign up → sign out → sign in — covers AC-1.1, 2.1, 3.1 — done when: green in CI.
