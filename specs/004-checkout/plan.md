@@ -48,8 +48,10 @@ The 003 link to `/checkout` goes away.
   interval: requests never overlap on a slow network) while the status is `PENDING`.
 - **Deadline** (AC-2.4): 30 s from the start of a polling round → stop, `stillProcessing = true`.
   "Refresh" starts a new round (one request now, then polling for another 30 s).
-- Stops on `PAID` / `CANCELLED`, on not found, and when the page is destroyed (`DestroyRef`), so leaving the
+- Stops on `PAID` / `CANCELLED`, on not found, on 401, and when the page is destroyed (`DestroyRef`), so leaving the
   page leaves no timer behind.
+- Every start (`track`, `refresh`) is a new round: an answer that arrives for an older round is ignored.
+  "Try again" after a load error is the same `refresh()`.
 - Written with `setTimeout` + `async/await` over `api.invoke`, not RxJS: the rest of the app uses Promises
   and signals, and Vitest fake timers drive it in unit tests.
 - Product names come from `CatalogService` (already loaded, 002); an id missing from the catalog shows "Unknown product".
