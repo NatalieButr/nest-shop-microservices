@@ -18,5 +18,5 @@ acceptance criteria it covers.
 - [x] **T5.** `OrderPage` on `/orders/:id` (`authGuard`): pending / paid / cancelled / still processing / not found /
   load error, status announced, focus on `h1` — covers AC-2.1–2.5 — done when: component tests pass and it matches
   the "Checkout & order" frames in the browser.
-- [ ] **T6.** e2e: place order → Paid; 2 × workshop → Cancelled with the reason; unknown id → Order not found;
+- [x] **T6.** e2e: place order → Paid; 2 × workshop → Cancelled with the reason; unknown id → Order not found;
   signed out → sign in → back to the cart — covers AC-1.1, 1.2, 2.1, 2.2, 2.3, 2.5 — done when: green in CI.
