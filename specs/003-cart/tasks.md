@@ -13,5 +13,5 @@ acceptance criteria it covers.
   covers AC-1.1, 2.1, 2.2 — done when: component tests pass and they match the design in the browser.
 - [x] **T4.** `CartPage` on `/cart`: lines + summary, empty state, loading / error, two columns from 1024px —
   covers AC-1.1, 1.2 — done when: component tests pass.
-- [ ] **T5.** e2e: add → cart → + / − / remove → totals → reload keeps the cart; sign out empties it —
+- [x] **T5.** e2e: add → cart → + / − / remove → totals → reload keeps the cart; sign out empties it —
   covers AC-1.1, 2.1, 2.2, 3.1, 3.2 — done when: green in CI.
