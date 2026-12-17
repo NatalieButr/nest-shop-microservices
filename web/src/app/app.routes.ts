@@ -10,6 +10,11 @@ export const routes: Routes = [
     loadComponent: () => import('./catalog/catalog.page').then((m) => m.CatalogPage),
   },
   {
+    path: 'cart',
+    title: 'Your cart · nest shop',
+    loadComponent: () => import('./cart/cart.page').then((m) => m.CartPage),
+  },
+  {
     path: 'sign-up',
     title: 'Create an account · nest shop',
     canActivate: [guestGuard],

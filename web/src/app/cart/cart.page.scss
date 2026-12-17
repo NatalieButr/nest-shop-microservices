@@ -1,0 +1,108 @@
+// web.pen "Cart", "Cart — empty". Same container as the catalog.
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-width: calc(var(--container-max) + 2 * 40px);
+  margin: 0 auto;
+  padding: var(--space-12) 40px;
+}
+
+h1 {
+  font-size: 32px;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.lines {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Two columns from 1024px: lines, then the 360px summary that stays in view.
+.body {
+  display: grid;
+  gap: 40px;
+  align-items: start;
+}
+
+.main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-6);
+  min-width: 0;
+}
+
+.continue {
+  align-self: flex-start;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+@media (width >= 1024px) {
+  .body {
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+
+  .summary {
+    position: sticky;
+    top: var(--space-6);
+  }
+}
+
+.line-skeleton {
+  display: flex;
+  gap: 20px;
+  align-items: center;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.bar {
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.cover {
+  width: 64px;
+  height: 64px;
+}
+
+.name {
+  flex: 1;
+  max-width: 280px;
+  height: 18px;
+}
+
+.stepper {
+  width: 120px;
+  height: 40px;
+  margin-left: auto;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    animation: none;
+  }
+}
+
+@media (width < 640px) {
+  :host {
+    padding: var(--space-8) var(--space-4);
+  }
+}

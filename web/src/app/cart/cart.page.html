@@ -1,0 +1,56 @@
+<h1 #heading tabindex="-1">Your cart</h1>
+
+<p class="visually-hidden" role="status">
+  {{ view() === 'loading' ? 'Loading your cart' : '' }}
+</p>
+
+@switch (view()) {
+  @case ('empty') {
+    <app-empty-state
+      icon="shopping-bag"
+      heading="Your cart is empty"
+      text="Pick a course, a ticket or a gift card in the catalog."
+    >
+      <a appButton routerLink="/">Browse the catalog</a>
+    </app-empty-state>
+  }
+  @case ('loading') {
+    <ul class="lines" role="list" aria-busy="true" aria-label="Cart items">
+      @for (line of cart.lines(); track line.productId) {
+        <li class="line-skeleton" aria-hidden="true">
+          <span class="bar cover"></span>
+          <span class="bar name"></span>
+          <span class="bar stepper"></span>
+        </li>
+      }
+    </ul>
+  }
+  @case ('error') {
+    <app-load-error heading="Could not load your cart" (retry)="catalog.reload()" />
+  }
+  @default {
+    <div class="body">
+      <div class="main">
+        <ul class="lines" role="list" aria-label="Cart items">
+          @for (item of cart.items(); track item.product.id) {
+            <li>
+              <app-cart-line-item
+                [item]="item"
+                (quantityChange)="cart.setQuantity(item.product.id, $event)"
+                (remove)="remove(item.product.id)"
+              />
+            </li>
+          }
+        </ul>
+        <a class="continue" routerLink="/">← Continue shopping</a>
+      </div>
+
+      <app-order-summary
+        class="summary"
+        [count]="cart.count()"
+        [total]="cart.total()"
+        [signedIn]="auth.isSignedIn()"
+      />
+    </div>
+  }
+}
