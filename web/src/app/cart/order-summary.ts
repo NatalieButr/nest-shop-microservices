@@ -1,13 +1,14 @@
-import { Component, input } from '@angular/core';
-import { RouterLink } from '@angular/router';
+import { Component, input, output } from '@angular/core';
+import { CheckoutError } from '../checkout/checkout.service';
 import { MoneyPipe } from '../shared/money';
+import { Alert } from '../ui/alert';
 import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';
 
-/** web.pen "Cart": summary panel. Presentational: the page passes count, total (cents) and session. */
+/** web.pen "Cart": summary panel. Presentational: the page passes count, total (cents), session and checkout state. */
 @Component({
   selector: 'app-order-summary',
-  imports: [RouterLink, Button, Icon, MoneyPipe],
+  imports: [Alert, Button, Icon, MoneyPipe],
   templateUrl: './order-summary.html',
   styleUrl: './order-summary.scss',
   host: { role: 'region', 'aria-labelledby': 'order-summary-title' },
@@ -16,4 +17,8 @@ export class OrderSummary {
   readonly count = input.required<number>();
   readonly total = input.required<number>();
   readonly signedIn = input.required<boolean>();
+  /** 004 AC-1.3: the order is being created. */
+  readonly placing = input(false);
+  readonly error = input<CheckoutError | null>(null);
+  readonly placeOrder = output();
 }

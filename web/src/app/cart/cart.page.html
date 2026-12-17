@@ -50,6 +50,9 @@
         [count]="cart.count()"
         [total]="cart.total()"
         [signedIn]="auth.isSignedIn()"
+        [placing]="checkout.placing()"
+        [error]="checkout.error()"
+        (placeOrder)="checkout.placeOrder()"
       />
     </div>
   }

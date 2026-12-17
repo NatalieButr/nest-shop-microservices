@@ -8,7 +8,7 @@ acceptance criteria it covers.
 - [x] **T1.** `CheckoutService`: signed out → `/sign-in?returnUrl=/cart`; `POST /api/orders` from the cart lines,
   clear the cart and go to `/orders/{id}`; `placing` guard; 400 → `unavailable` + catalog reload; 5xx / network → `failed` —
   covers AC-1.1, 1.2, 1.3, 1.4 — done when: unit tests pass.
-- [ ] **T2.** "Place order" button in `OrderSummary` (loading; alert for `unavailable` / `failed`) wired in `CartPage`;
+- [x] **T2.** "Place order" button in `OrderSummary` (loading; alert for `unavailable` / `failed`) wired in `CartPage`;
   the `/checkout` link goes away — covers AC-1.1, 1.3, 1.4 — done when: component tests pass and it matches
   `Cart — placing order`, `Cart — products unavailable`.
 - [ ] **T3.** `OrderTracker`: load, poll every second while `PENDING`, stop at 30 s (`stillProcessing`), refresh,

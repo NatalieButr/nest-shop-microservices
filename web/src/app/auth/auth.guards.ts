@@ -3,7 +3,7 @@ import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from './auth.service';
 
 /**
- * Protected pages (/orders, /checkout, ...): signed-out users go to /sign-in?returnUrl=<the page> (AC-4.1).
+ * Protected pages (/orders, /orders/:id, ...): signed-out users go to /sign-in?returnUrl=<the page> (AC-4.1).
  * The session is already known here: provideAppInitializer waits for AuthService.loadSession().
  */
 export const authGuard: CanActivateFn = (_route, state) =>

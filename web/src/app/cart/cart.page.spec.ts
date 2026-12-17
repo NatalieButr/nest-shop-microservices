@@ -1,6 +1,8 @@
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { ANGULAR_COURSE, fakeCatalog, GIFT_CARD_25, ICON_PACK } from '../../testing/catalog';
 import { AuthService } from '../auth/auth.service';
 import { CartPage } from './cart.page';
@@ -21,6 +23,8 @@ describe('CartPage', () => {
     TestBed.configureTestingModule({
       providers: [
         provideRouter([]),
+        provideHttpClient(),
+        provideHttpClientTesting(),
         fake.provider,
         { provide: AuthService, useValue: { isSignedIn } },
       ],
@@ -185,6 +189,68 @@ describe('CartPage', () => {
 
       expect(page.querySelector('app-empty-state')).not.toBeNull();
       expect(page.querySelector('app-load-error')).toBeNull();
+    });
+  });
+
+  describe('Place order (004)', () => {
+    let router: Router;
+    let http: HttpTestingController;
+
+    beforeEach(async () => {
+      router = TestBed.inject(Router);
+      http = TestBed.inject(HttpTestingController);
+      vi.spyOn(router, 'navigate').mockResolvedValue(true);
+      fill();
+      await render();
+    });
+
+    afterEach(() => http.verify());
+
+    const placeOrder = () =>
+      [...page.querySelectorAll<HTMLButtonElement>('app-order-summary button')].find(
+        (b) => b.textContent?.trim() === 'Place order',
+      )!;
+
+    it('sends a signed-out visitor to sign in and back to the cart (AC-1.1)', () => {
+      placeOrder().click();
+
+      http.expectNone('/api/orders');
+      expect(router.navigate).toHaveBeenCalledWith(['/sign-in'], {
+        queryParams: { returnUrl: '/cart' },
+      });
+    });
+
+    it('places the order and shows progress meanwhile (AC-1.2, AC-1.3)', async () => {
+      isSignedIn.set(true);
+      await fixture.whenStable();
+
+      placeOrder().click();
+      const req = http.expectOne({ method: 'POST', url: '/api/orders' });
+      await fixture.whenStable();
+      expect(placeOrder().getAttribute('aria-busy')).toBe('true');
+
+      req.flush({ id: 'order-1' }, { status: 201, statusText: 'Created' });
+      // The API client's Promise settles a few microtasks after the response.
+      await vi.waitFor(() => expect(router.navigate).toHaveBeenCalledWith(['/orders', 'order-1']));
+    });
+
+    it('says which problem stopped the order and keeps the cart (AC-1.4)', async () => {
+      isSignedIn.set(true);
+      await fixture.whenStable();
+
+      placeOrder().click();
+      http
+        .expectOne('/api/orders')
+        .flush(
+          { statusCode: 400, message: 'Unknown product' },
+          { status: 400, statusText: 'Bad Request' },
+        );
+      await fixture.whenStable();
+
+      expect(summary()?.querySelector('[role=alert]')?.textContent).toContain(
+        'Some products are no longer available',
+      );
+      expect(cart.lines()).toHaveLength(3);
     });
   });
 });

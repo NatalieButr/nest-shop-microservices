@@ -11,7 +11,21 @@
   </div>
 </dl>
 
-<a appButton routerLink="/checkout">Place order</a>
+@switch (error()) {
+  @case ('unavailable') {
+    <app-alert tone="danger">
+      <strong>Some products are no longer available</strong>
+      <span>We removed them from your cart. Check it and place the order again.</span>
+    </app-alert>
+  }
+  @case ('failed') {
+    <app-alert tone="danger">Could not place the order. Try again.</app-alert>
+  }
+}
+
+<button appButton type="button" [loading]="placing()" (click)="placeOrder.emit()">
+  Place order
+</button>
 
 @if (!signedIn()) {
   <p class="note">

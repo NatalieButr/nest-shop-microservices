@@ -10,6 +10,7 @@ import {
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
 import { CatalogService } from '../catalog/catalog.service';
+import { CheckoutService } from '../checkout/checkout.service';
 import { Button } from '../ui/button';
 import { EmptyState } from '../ui/empty-state';
 import { LoadError } from '../ui/load-error';
@@ -19,17 +20,20 @@ import { OrderSummary } from './order-summary';
 
 type View = 'empty' | 'loading' | 'error' | 'lines';
 
-/** specs/003-cart US-1, US-2. Public: the cart lives in the browser, no account needed. */
+/** specs/003-cart US-1, US-2; 004-checkout US-1 (Place order). Public: the cart lives in the browser. */
 @Component({
   selector: 'app-cart-page',
   imports: [RouterLink, Button, EmptyState, LoadError, CartLineItem, OrderSummary],
   templateUrl: './cart.page.html',
   styleUrl: './cart.page.scss',
+  // One checkout per visit of the page: its error message goes away with the page.
+  providers: [CheckoutService],
 })
 export class CartPage {
   protected readonly cart = inject(CartService);
   protected readonly catalog = inject(CatalogService);
   protected readonly auth = inject(AuthService);
+  protected readonly checkout = inject(CheckoutService);
   private readonly injector = inject(Injector);
   private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
