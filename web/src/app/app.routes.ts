@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { guestGuard } from './auth/auth.guards';
+import { authGuard, guestGuard } from './auth/auth.guards';
 
 // Filled feature by feature (specs/001-005): /sign-up, /sign-in, '' (catalog), /cart, /orders, /orders/:id.
 export const routes: Routes = [
@@ -13,6 +13,12 @@ export const routes: Routes = [
     path: 'cart',
     title: 'Your cart · nest shop',
     loadComponent: () => import('./cart/cart.page').then((m) => m.CartPage),
+  },
+  {
+    path: 'orders/:id',
+    title: 'Order · nest shop',
+    canActivate: [authGuard],
+    loadComponent: () => import('./orders/order.page').then((m) => m.OrderPage),
   },
   {
     path: 'sign-up',

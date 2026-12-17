@@ -15,7 +15,7 @@ acceptance criteria it covers.
   not found on 404 / 400, load error, stop on destroy — covers AC-2.1, 2.4, 2.5 — done when: unit tests pass (fake timers).
 - [x] **T4.** `StatusBadge` (`ui/`), `OrderTimeline`, `OrderItems`, `shortOrderId` — covers AC-2.2, 2.3 —
   done when: component tests pass and they match the design.
-- [ ] **T5.** `OrderPage` on `/orders/:id` (`authGuard`): pending / paid / cancelled / still processing / not found /
+- [x] **T5.** `OrderPage` on `/orders/:id` (`authGuard`): pending / paid / cancelled / still processing / not found /
   load error, status announced, focus on `h1` — covers AC-2.1–2.5 — done when: component tests pass and it matches
   the "Checkout & order" frames in the browser.
 - [ ] **T6.** e2e: place order → Paid; 2 × workshop → Cancelled with the reason; unknown id → Order not found;

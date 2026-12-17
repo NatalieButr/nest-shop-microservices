@@ -20,7 +20,7 @@ The 003 link to `/checkout` goes away.
 |---|---|---|
 | `OrderSummary` (003) | presentational | Grows inputs `placing`, `error` and output `placeOrder`. "Place order" is a `button appButton` with `loading` (AC-1.3); "Some products are no longer available" alert (AC-1.4) |
 | `CartPage` (003) | smart | Wires the summary to `CheckoutService` |
-| `OrderPage` | smart | Loads and polls the order; shows header (short id, date, status badge), timeline, items and total, or "Order not found" / load error / "Still processing" |
+| `OrderPage` | smart | Provides `OrderTracker`, tracks the `id` input. Header: `h1` "Order #3F2A91C4" (or "Order" while loading, "Order not found"), placed date, status badge in a `role=status` region. Cancelled → danger alert "The payment did not go through" + `cancelReason`; still processing → info alert with "Refresh"; then "Progress" (timeline) and "Items" cards. Shows the placeholder until the catalog (names) is loaded |
 | `StatusBadge` | presentational (`ui/`) | Input `status`. Pill with icon and label: pending (animated dot, "Payment in progress"), paid ("Paid"), cancelled ("Cancelled"). Reused by 005 |
 | `OrderTimeline` | presentational | Input `status`. "Order created" → "Payment in progress" → "Payment result" while pending; "Payment processed" → "Paid" / "Cancelled" after. `aria-current=step` on the current step, its state spoken (not colour only) |
 | `OrderItems` | presentational | Inputs `lines` (from `orderLines(order, catalog.find)`: name and category from the catalog, price at order time) and `total` (the order's `totalAmount`). Quantity × unit price, line total, order total; all money in `font-mono` |

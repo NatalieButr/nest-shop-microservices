@@ -1,0 +1,71 @@
+<header class="head">
+  <div class="title">
+    <h1 #heading tabindex="-1">{{ title() }}</h1>
+    @if (order(); as order) {
+      <p class="placed">
+        Placed
+        <time [attr.datetime]="order.createdAt">{{
+          order.createdAt | date: 'MMM d, y, HH:mm'
+        }}</time>
+      </p>
+    }
+  </div>
+  @if (order(); as order) {
+    <!-- One live region for the whole visit: "Payment in progress" → "Paid" is read out in place. -->
+    <div role="status" class="status">
+      <app-status-badge [status]="order.status" />
+    </div>
+  }
+</header>
+
+<p class="visually-hidden" role="status">{{ view() === 'loading' ? 'Loading the order' : '' }}</p>
+
+@switch (view()) {
+  @case ('loading') {
+    <div class="card skeleton" aria-busy="true" aria-label="Order">
+      <span class="bar steps"></span>
+      <span class="bar line"></span>
+      <span class="bar line"></span>
+    </div>
+  }
+  @case ('not-found') {
+    <div class="not-found">
+      <p>It does not exist, or it was placed from another account.</p>
+      <a appButton routerLink="/">Browse the catalog</a>
+    </div>
+  }
+  @case ('error') {
+    <app-load-error heading="Could not load the order" (retry)="tracker.refresh()" />
+  }
+  @default {
+    @if (order(); as order) {
+      @if (order.status === Status.CANCELLED) {
+        <app-alert tone="danger">
+          <strong>The payment did not go through</strong>
+          @if (order.cancelReason) {
+            <span class="reason">{{ order.cancelReason }}</span>
+          }
+        </app-alert>
+      } @else if (tracker.stillProcessing()) {
+        <app-alert class="still-processing">
+          <span>Still processing. Check again later.</span>
+          <button appButton kind="secondary" type="button" (click)="tracker.refresh()">
+            Refresh
+          </button>
+        </app-alert>
+      }
+
+      <section class="card" aria-labelledby="progress-heading">
+        <h2 id="progress-heading">Progress</h2>
+        <app-order-timeline [status]="order.status" />
+      </section>
+
+      <section class="card" aria-labelledby="items-heading">
+        <h2 id="items-heading">Items</h2>
+        <app-order-items [lines]="lines()" [total]="order.totalAmount" />
+      </section>
+
+      <a class="continue" routerLink="/">← Continue shopping</a>
+    }
+  }
+}
