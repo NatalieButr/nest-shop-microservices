@@ -6,6 +6,7 @@ export type IconName =
   | 'circle-alert'
   | 'circle-check'
   | 'circle-user-round'
+  | 'circle-x'
   | 'cloud-off'
   | 'gift'
   | 'graduation-cap'
@@ -58,6 +59,10 @@ export type IconName =
           <path d="M18 20a6 6 0 0 0-12 0" />
           <circle cx="12" cy="10" r="4" />
           <circle cx="12" cy="12" r="10" />
+        }
+        @case ('circle-x') {
+          <circle cx="12" cy="12" r="10" />
+          <path d="m15 9-6 6M9 9l6 6" />
         }
         @case ('cloud-off') {
           <path d="M10.94 5.274A7 7 0 0 1 15.71 10h1.79a4.5 4.5 0 0 1 4.222 6.057" />

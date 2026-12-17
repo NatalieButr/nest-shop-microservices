@@ -1,0 +1,27 @@
+<ul aria-label="Items">
+  @for (line of lines(); track line.productId) {
+    <li>
+      @if (line.category; as category) {
+        <span
+          class="cover"
+          [style.--cat]="'var(--color-cat-' + categories[category].token + ')'"
+          [style.--cat-soft]="'var(--color-cat-' + categories[category].token + '-soft)'"
+        >
+          <app-icon [name]="categories[category].icon" />
+        </span>
+      } @else {
+        <span class="cover cover--unknown"><app-icon name="box" /></span>
+      }
+      <span class="info">
+        <span class="name">{{ line.name }}</span>
+        <span class="qty">{{ line.quantity }} × {{ line.unitPrice | money }}</span>
+      </span>
+      <span class="line-total">{{ line.lineTotal | money }}</span>
+    </li>
+  }
+</ul>
+
+<dl class="total">
+  <dt>Total</dt>
+  <dd>{{ total() | money }}</dd>
+</dl>

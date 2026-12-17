@@ -1,0 +1,48 @@
+:host {
+  display: inline-flex;
+  // Not stretched by a flex or grid parent: the pill hugs its label.
+  width: fit-content;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: var(--radius-full);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+
+:host(.status-badge--pending) {
+  background: var(--color-pending-soft);
+  color: var(--color-pending);
+}
+
+:host(.status-badge--success) {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+:host(.status-badge--danger) {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: currentColor;
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dot {
+    animation: none;
+  }
+}

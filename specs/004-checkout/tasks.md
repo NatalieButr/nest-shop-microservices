@@ -13,7 +13,7 @@ acceptance criteria it covers.
   `Cart — placing order`, `Cart — products unavailable`.
 - [x] **T3.** `OrderTracker`: load, poll every second while `PENDING`, stop at 30 s (`stillProcessing`), refresh,
   not found on 404 / 400, load error, stop on destroy — covers AC-2.1, 2.4, 2.5 — done when: unit tests pass (fake timers).
-- [ ] **T4.** `StatusBadge` (`ui/`), `OrderTimeline`, `OrderItems`, `shortOrderId` — covers AC-2.2, 2.3 —
+- [x] **T4.** `StatusBadge` (`ui/`), `OrderTimeline`, `OrderItems`, `shortOrderId` — covers AC-2.2, 2.3 —
   done when: component tests pass and they match the design.
 - [ ] **T5.** `OrderPage` on `/orders/:id` (`authGuard`): pending / paid / cancelled / still processing / not found /
   load error, status announced, focus on `h1` — covers AC-2.1–2.5 — done when: component tests pass and it matches

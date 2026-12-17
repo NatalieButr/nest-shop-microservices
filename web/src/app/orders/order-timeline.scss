@@ -1,0 +1,91 @@
+// Steps in a row from 640px, a column below; a line joins the markers.
+ol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @media (min-width: 640px) {
+    flex-direction: row;
+    gap: 0;
+  }
+}
+
+li {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-3);
+  color: var(--color-text);
+
+  @media (min-width: 640px) {
+    &:not(:last-child)::after {
+      flex: 1;
+      height: 1px;
+      margin: 0 var(--space-3);
+      background: var(--color-border);
+      content: '';
+    }
+  }
+}
+
+.marker {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-full);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+}
+
+.title {
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+[data-state='done'] .marker {
+  color: var(--color-text);
+}
+
+[data-state='current'] {
+  .marker {
+    background: var(--color-pending-soft);
+    color: var(--color-pending);
+  }
+
+  app-icon {
+    animation: spin 1s linear infinite;
+  }
+}
+
+[data-state='upcoming'] {
+  color: var(--color-text-muted);
+}
+
+[data-state='success'] .marker {
+  background: var(--color-success-soft);
+  color: var(--color-success);
+}
+
+[data-state='danger'] .marker {
+  background: var(--color-danger-soft);
+  color: var(--color-danger);
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-state='current'] app-icon {
+    animation: none;
+  }
+}

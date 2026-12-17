@@ -22,8 +22,8 @@ The 003 link to `/checkout` goes away.
 | `CartPage` (003) | smart | Wires the summary to `CheckoutService` |
 | `OrderPage` | smart | Loads and polls the order; shows header (short id, date, status badge), timeline, items and total, or "Order not found" / load error / "Still processing" |
 | `StatusBadge` | presentational (`ui/`) | Input `status`. Pill with icon and label: pending (animated dot, "Payment in progress"), paid ("Paid"), cancelled ("Cancelled"). Reused by 005 |
-| `OrderTimeline` | presentational | Input `status`. Created → Payment in progress → Paid / Cancelled, current step highlighted |
-| `OrderItems` | presentational | Input `order`. Name from the catalog, quantity, unit price (price at order time), line total, order total; all money in `font-mono` |
+| `OrderTimeline` | presentational | Input `status`. "Order created" → "Payment in progress" → "Payment result" while pending; "Payment processed" → "Paid" / "Cancelled" after. `aria-current=step` on the current step, its state spoken (not colour only) |
+| `OrderItems` | presentational | Inputs `lines` (from `orderLines(order, catalog.find)`: name and category from the catalog, price at order time) and `total` (the order's `totalAmount`). Quantity × unit price, line total, order total; all money in `font-mono` |
 
 `shortOrderId(id)` in `shared/` (first 8 hex chars, upper case: `#3F2A91C4`), reused by 005.
 
