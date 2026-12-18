@@ -3,6 +3,7 @@ import { Component, input } from '@angular/core';
 export type IconName =
   | 'box'
   | 'check'
+  | 'chevron-right'
   | 'circle-alert'
   | 'circle-check'
   | 'circle-user-round'
@@ -59,6 +60,9 @@ export type IconName =
           <path d="M18 20a6 6 0 0 0-12 0" />
           <circle cx="12" cy="10" r="4" />
           <circle cx="12" cy="12" r="10" />
+        }
+        @case ('chevron-right') {
+          <path d="m9 18 6-6-6-6" />
         }
         @case ('circle-x') {
           <circle cx="12" cy="12" r="10" />
