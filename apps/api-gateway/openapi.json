@@ -302,7 +302,7 @@
             "bearer": []
           }
         ],
-        "summary": "The signed-in user's orders (no particular order yet).",
+        "summary": "The signed-in user's orders, newest first.",
         "tags": [
           "orders"
         ]

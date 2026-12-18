@@ -5,7 +5,7 @@
 Ordered. Each task is small (one sitting), ends green (lint, tests, build) and refers to the
 acceptance criteria it covers.
 
-- [ ] **T1.** Backend (Natalie): `OrdersService.findAllForUser` returns newest first (`createdAt DESC`); gateway summary
+- [x] **T1.** Backend (Natalie): `OrdersService.findAllForUser` returns newest first (`createdAt DESC`); gateway summary
   says so, contract re-exported — covers AC-1.1 — done when: "returns the newest orders first" is green, `openapi.json` in sync.
 - [x] **T2.** `OrderRow`: short id, date, item count, total, status badge, link to `/orders/{id}` — covers AC-1.1, 1.2 —
   done when: component tests pass.

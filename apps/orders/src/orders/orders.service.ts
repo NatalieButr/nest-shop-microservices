@@ -71,7 +71,13 @@ export class OrdersService {
   }
 
   async findAllForUser(userId: string): Promise<OrderView[]> {
-    const orders = await this.orders.findBy({ userId });
+    const orders = await this.orders.find({
+      where: { userId },
+      order: {
+        createdAt: 'DESC',
+        id: 'DESC',
+      },
+    });
 
     return orders.map(toOrderView);
   }

@@ -56,8 +56,8 @@ class InMemoryOrders {
   });
 
   findBy = jest.fn(async (where: Partial<Order>) => this.rows.filter((row) => matches(row, where)));
-  find = jest.fn(async (options: { where?: Partial<Order> } = {}) =>
-    this.findBy(options.where ?? {}),
+  find = jest.fn(async (options: FindOptions = {}) =>
+    sortRows(await this.findBy(options.where ?? {}), options.order),
   );
   findOneBy = jest.fn(async (where: Partial<Order>) => (await this.findBy(where))[0] ?? null);
   findOne = jest.fn(async (options: { where: Partial<Order> }) => this.findOneBy(options.where));
@@ -83,6 +83,35 @@ class InMemoryOrders {
     this.rows.push(order);
     return order;
   }
+}
+
+type FindOptions = { where?: Partial<Order>; order?: Record<string, unknown> };
+
+const SORTABLE = ['createdAt', 'id'] as const;
+
+/**
+ * Like `order` in TypeORM's find(): keys in order, the next one breaks ties.
+ * Only createdAt and id: anything else fails loudly instead of being ignored.
+ */
+function sortRows(rows: Order[], order: FindOptions['order']): Order[] {
+  if (!order) return rows;
+  const unknown = Object.keys(order).filter(
+    (key) => !(SORTABLE as readonly string[]).includes(key),
+  );
+  if (unknown.length) throw new Error(`InMemoryOrders: order by ${unknown.join()}`);
+  const keys = Object.entries(order).map(([key, dir]) => ({
+    key: key as (typeof SORTABLE)[number],
+    sign: String(dir).toUpperCase() === 'DESC' || dir === -1 ? -1 : 1,
+  }));
+  const value = (row: Order, key: (typeof SORTABLE)[number]) =>
+    key === 'createdAt' ? row.createdAt.getTime() : row.id;
+  return [...rows].sort((a, b) => {
+    for (const { key, sign } of keys) {
+      const [x, y] = [value(a, key), value(b, key)];
+      if (x !== y) return x < y ? -sign : sign;
+    }
+    return 0;
+  });
 }
 
 function matches(row: Order, where: Partial<Order>): boolean {
@@ -222,6 +251,28 @@ describe('OrdersService', () => {
 
       expect(result).toHaveLength(2);
       expect(result.every((order) => order.userId === ALICE)).toBe(true);
+    });
+
+    // 005 AC-1.1. Without ORDER BY, Postgres returns rows in no defined order.
+    it('returns the newest orders first', async () => {
+      const middle = orders.seed({ createdAt: new Date('2026-12-16T10:00:00.000Z') });
+      const oldest = orders.seed({ createdAt: new Date('2026-12-15T10:00:00.000Z') });
+      const newest = orders.seed({ createdAt: new Date('2026-12-17T10:00:00.000Z') });
+
+      const result = await service.findAllForUser(ALICE);
+
+      expect(result.map((order) => order.id)).toEqual([newest.id, middle.id, oldest.id]);
+    });
+
+    // Two orders in the same microsecond: the id decides, so the order is the same on every request.
+    it('breaks ties on createdAt by id, so the order is stable', async () => {
+      const at = new Date('2026-12-17T10:00:00.000Z');
+      const low = orders.seed({ id: '10000000-0000-4000-8000-00000000000a', createdAt: at });
+      const high = orders.seed({ id: 'f0000000-0000-4000-8000-00000000000b', createdAt: at });
+
+      const result = await service.findAllForUser(ALICE);
+
+      expect(result.map((order) => order.id)).toEqual([high.id, low.id]);
     });
 
     it('returns an empty list when the user has no orders', async () => {

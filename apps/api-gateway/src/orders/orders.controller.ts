@@ -39,7 +39,7 @@ export class OrdersController {
     return this.orders.create(user.sub, dto);
   }
 
-  /** The signed-in user's orders (no particular order yet). */
+  /** The signed-in user's orders, newest first. */
   @Get()
   findAll(@CurrentUser() user: JwtPayload): Promise<OrderView[]> {
     return this.orders.findAll(user.sub);
