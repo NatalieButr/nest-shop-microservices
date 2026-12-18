@@ -1,0 +1,76 @@
+// web.pen "My orders", "My orders — loading / empty / error" (not re-checked: Pencil unavailable).
+:host {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-8);
+  max-width: calc(880px + 2 * 40px);
+  margin: 0 auto;
+  padding: var(--space-12) 40px;
+}
+
+h1 {
+  font-size: 32px;
+}
+
+.rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row-skeleton {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  height: 74px;
+  padding: 0 var(--space-6);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+}
+
+.bar {
+  height: 18px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  animation: pulse 1.4s ease-in-out infinite;
+}
+
+.id {
+  width: 140px;
+}
+
+.total {
+  width: 80px;
+  margin-left: auto;
+}
+
+.badge {
+  width: 120px;
+  height: 26px;
+  border-radius: var(--radius-full);
+}
+
+@keyframes pulse {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bar {
+    animation: none;
+  }
+}
+
+@media (width < 640px) {
+  :host {
+    padding: var(--space-8) var(--space-4);
+  }
+
+  .badge {
+    display: none;
+  }
+}

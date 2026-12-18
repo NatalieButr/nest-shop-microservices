@@ -15,6 +15,12 @@ export const routes: Routes = [
     loadComponent: () => import('./cart/cart.page').then((m) => m.CartPage),
   },
   {
+    path: 'orders',
+    title: 'My orders · nest shop',
+    canActivate: [authGuard],
+    loadComponent: () => import('./orders/orders.page').then((m) => m.OrdersPage),
+  },
+  {
     path: 'orders/:id',
     title: 'Order · nest shop',
     canActivate: [authGuard],

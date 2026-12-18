@@ -1,0 +1,38 @@
+<h1>My orders</h1>
+
+<p class="visually-hidden" role="status">
+  {{ view() === 'loading' ? 'Loading your orders' : '' }}
+</p>
+
+@switch (view()) {
+  @case ('loading') {
+    <ul class="rows" role="list" aria-busy="true" aria-label="Orders">
+      @for (row of placeholders; track $index) {
+        <li class="row-skeleton" aria-hidden="true">
+          <span class="bar id"></span>
+          <span class="bar total"></span>
+          <span class="bar badge"></span>
+        </li>
+      }
+    </ul>
+  }
+  @case ('empty') {
+    <app-empty-state
+      icon="receipt"
+      heading="No orders yet"
+      text="Your orders and their payment status will show up here."
+    >
+      <a appButton routerLink="/">Browse the catalog</a>
+    </app-empty-state>
+  }
+  @case ('error') {
+    <app-load-error heading="Could not load orders" (retry)="orders.reload()" />
+  }
+  @default {
+    <ul class="rows" role="list" aria-label="Orders">
+      @for (order of orders.value(); track order.id) {
+        <li><app-order-row [order]="order" /></li>
+      }
+    </ul>
+  }
+}
