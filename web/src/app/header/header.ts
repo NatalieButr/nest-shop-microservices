@@ -6,7 +6,7 @@ import { Button } from '../ui/button';
 import { Icon } from '../ui/icon';
 
 /**
- * web.pen "Header" (signed-out / signed-in, cart count). "My orders" comes with 005.
+ * web.pen "Header" (signed-out / signed-in, cart count, "My orders" when signed in: 005).
  * While the user is not known yet (undefined) it renders as signed out; start-up waits for the session anyway.
  */
 @Component({

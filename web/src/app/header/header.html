@@ -12,6 +12,16 @@
     class="nav-link"
     >Catalog</a
   >
+  @if (user()) {
+    <a
+      routerLink="/orders"
+      routerLinkActive="nav-link--active"
+      [routerLinkActiveOptions]="{ exact: true }"
+      ariaCurrentWhenActive="page"
+      class="nav-link"
+      >My orders</a
+    >
+  }
 </nav>
 
 <div class="actions">
@@ -22,6 +32,17 @@
     }
   </a>
   @if (user(); as user) {
+    <!-- Phones only: the navigation above is hidden there (CSS), this one is hidden on wider screens. -->
+    <a
+      class="orders"
+      routerLink="/orders"
+      routerLinkActive="orders--active"
+      [routerLinkActiveOptions]="{ exact: true }"
+      ariaCurrentWhenActive="page"
+      aria-label="My orders"
+    >
+      <app-icon name="receipt" />
+    </a>
     <span class="account">
       <app-icon name="circle-user-round" />
       <span class="account-email">{{ user.email }}</span>

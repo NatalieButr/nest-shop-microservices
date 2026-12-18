@@ -58,7 +58,8 @@
   gap: var(--space-2);
 }
 
-.cart {
+.cart,
+.orders {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
@@ -69,6 +70,15 @@
   color: var(--color-text);
 
   &:hover {
+    background: var(--color-surface);
+  }
+}
+
+// Only on phones (see the media query): the "My orders" nav link does the job on wider screens.
+.orders {
+  display: none;
+
+  &.orders--active {
     background: var(--color-surface);
   }
 }
@@ -112,6 +122,10 @@
   // No room next to the actions; the logo links to the catalog too. A mobile menu is an open question (002 plan).
   .nav {
     display: none;
+  }
+
+  .orders {
+    display: inline-flex;
   }
 
   // The icon stays; the email is still read by screen readers.

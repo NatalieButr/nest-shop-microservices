@@ -13,6 +13,8 @@
 
 The header gets a "My orders" link in the main navigation, shown only when signed in (`routerLinkActive` like "Catalog").
 On `/orders/:id` it is not marked active: `exact: true`, the order page is not the list.
+Below 640px the navigation is hidden (002), so a `receipt` icon link (`aria-label="My orders"`, 44 × 44) sits next to
+the account icon instead; each of the two is `display: none` at the other width, so only one is in the accessibility tree.
 
 ## Components
 

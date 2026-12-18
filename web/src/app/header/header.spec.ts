@@ -20,7 +20,7 @@ function deferred() {
   return { promise, resolve };
 }
 
-/** 001-auth T5 — header, sign out (AC-3.1). */
+/** 001-auth T5 — header, sign out (AC-3.1); 005-account T4 — "My orders". */
 describe('Header', () => {
   let fixture: ComponentFixture<Header>;
   let header: HTMLElement;
@@ -119,6 +119,65 @@ describe('Header', () => {
     logout.resolve();
     await fixture.whenStable();
     expect(router.navigateByUrl).toHaveBeenCalledWith('/');
+  });
+
+  describe('"My orders" (005-account T4, AC-1.1)', () => {
+    const ordersLinks = () => header.querySelectorAll<HTMLAnchorElement>('a[href="/orders"]');
+    const navLink = () =>
+      header.querySelector('nav')?.querySelector<HTMLAnchorElement>('a[href="/orders"]');
+    const iconLink = () => header.querySelector<HTMLAnchorElement>('.actions a[href="/orders"]');
+
+    it('is not there for a signed-out visitor: the page needs a session', () => {
+      expect(ordersLinks()).toHaveLength(0);
+    });
+
+    it('is in the main navigation for a signed-in user', async () => {
+      await signIn();
+
+      expect(navLink()?.textContent?.trim()).toBe('My orders');
+    });
+
+    it('has an icon twin next to the account for phones, where the navigation is hidden', async () => {
+      await signIn();
+
+      expect(iconLink()?.getAttribute('aria-label')).toBe('My orders');
+      expect(iconLink()?.classList).toContain('orders');
+    });
+
+    it('goes away on sign out', async () => {
+      await signIn();
+      await click(signOutButton()!);
+
+      expect(ordersLinks()).toHaveLength(0);
+    });
+
+    describe('current page', () => {
+      beforeEach(async () => {
+        vi.mocked(router.navigateByUrl).mockRestore();
+        router.resetConfig([
+          { path: 'orders', children: [] },
+          { path: 'orders/:id', children: [] },
+        ]);
+        await signIn();
+      });
+
+      it('is marked on /orders', async () => {
+        await router.navigateByUrl('/orders');
+        await fixture.whenStable();
+
+        expect(navLink()?.getAttribute('aria-current')).toBe('page');
+        expect(navLink()?.classList).toContain('nav-link--active');
+        expect(iconLink()?.getAttribute('aria-current')).toBe('page');
+      });
+
+      it('is not marked on an order page: that is not the list', async () => {
+        await router.navigateByUrl('/orders/3f2a91c4-0000-4000-8000-000000000001');
+        await fixture.whenStable();
+
+        expect(navLink()?.getAttribute('aria-current')).toBeNull();
+        expect(navLink()?.classList).not.toContain('nav-link--active');
+      });
+    });
   });
 
   describe('cart button (002-catalog T5, AC-2.1)', () => {
