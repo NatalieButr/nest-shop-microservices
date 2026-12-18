@@ -96,7 +96,7 @@ npm run migration -- orders generate AddSomething   # also: create | run | rever
   - [x] 6d — TypeORM migrations instead of `synchronize` (Init per service, baseline of existing dev DBs, `npm run migration`)
 - [x] Step 7 — Dockerfile for services, full `docker compose up` (migration jobs, healthchecks)
 - [x] Step 8 — integration + e2e tests, GitHub Actions CI (Natalie handled the concurrent `register` race: `23505` → 409)
-- [ ] Step 9 — Angular web frontend (`web/`), spec-driven: `specs/` (README explains the flow: spec.md → Pencil design → plan.md → tasks.md → code). Natalie writes specs and components; Claude does API contract (OpenAPI on gateway, generated client), scaffolding, CI/Docker, reviews. Specs are in English.
+- [x] Step 9 — Angular web frontend (`web/`), spec-driven: `specs/` (README explains the flow: spec.md → Pencil design → plan.md → tasks.md → code). Natalie writes specs and components; Claude does API contract (OpenAPI on gateway, generated client), scaffolding, CI/Docker, reviews. Specs are in English.
 - [ ] Possible later — deploy to AWS: first EC2 + docker compose via GitHub Actions, then optionally ECS Fargate + RDS + Amazon MQ with Terraform (destroy after demo; watch costs)
 
 ## Open questions to revisit with Natalie

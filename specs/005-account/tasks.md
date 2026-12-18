@@ -12,5 +12,5 @@ acceptance criteria it covers.
 - [x] **T3.** `OrdersPage` on `/orders` (`authGuard`): loading placeholder, list, "No orders yet", "Could not load orders"
   with "Try again" — covers AC-1.1, 1.3, 1.4, 1.5 — done when: component tests pass and it looks right in the browser.
 - [x] **T4.** Header: "My orders" link when signed in — covers AC-1.1 — done when: header tests pass.
-- [ ] **T5.** e2e: empty list → two orders newest first with statuses → click opens the order; signed out → sign in →
+- [x] **T5.** e2e: empty list → two orders newest first with statuses → click opens the order; signed out → sign in →
   back to `/orders` — covers AC-1.1, 1.2, 1.3, 1.5 — done when: green in CI.
