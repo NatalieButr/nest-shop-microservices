@@ -114,6 +114,17 @@ describe('SignInPage', () => {
     expect(submitButton().disabled).toBe(false);
   });
 
+  it('asks to wait when the gateway rate-limits sign-in (429)', async () => {
+    auth.login.mockRejectedValue(httpError(429));
+    await open();
+    fill(EMAIL, PASSWORD);
+    await submit();
+
+    expect(alert()?.textContent).toContain('Too many sign-in attempts. Wait a minute');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+    expect(submitButton().disabled).toBe(false);
+  });
+
   it('shows a generic error for other failures', async () => {
     auth.login.mockRejectedValue(httpError(503));
     await open();

@@ -10,7 +10,7 @@ import { emailValidators } from '../../validators/credentials';
 import { OrderExplainer } from '../../components/order-explainer/order-explainer';
 import { safeReturnUrl } from '../../utils/return-url';
 
-type FormError = 'wrongCredentials' | 'failed';
+type FormError = 'wrongCredentials' | 'tooManyAttempts' | 'failed';
 
 /** specs/001-auth US-2. Query params come in as inputs (withComponentInputBinding). */
 @Component({
@@ -64,10 +64,7 @@ export class SignInPage {
     try {
       await this._auth.login(this.form.getRawValue());
     } catch (error) {
-      // Same message for an unknown email and a wrong password (AC-2.2): the API does the same.
-      this.formError.set(
-        error instanceof HttpErrorResponse && error.status === 401 ? 'wrongCredentials' : 'failed',
-      );
+      this.formError.set(this._formErrorOf(error));
       this.submitting.set(false);
       return;
     }
@@ -77,6 +74,15 @@ export class SignInPage {
     } finally {
       this.submitting.set(false);
     }
+  }
+
+  private _formErrorOf(error: unknown): FormError {
+    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    // Same message for an unknown email and a wrong password (AC-2.2): the API does the same.
+    if (status === 401) return 'wrongCredentials';
+    // The gateway's rate limit on login: retrying right away only extends the wait.
+    if (status === 429) return 'tooManyAttempts';
+    return 'failed';
   }
 
   private _emailFromNavigation(): string {

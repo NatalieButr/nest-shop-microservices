@@ -1,15 +1,16 @@
-import { postgresOptions } from '@app/common';
+import { HealthModule, postgresOptions, validateEnv } from '@app/common';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ORDERS_DATABASE } from './database/database';
-import { HealthController } from './health/health.controller';
 import { OrdersModule } from './orders/orders.module';
 import { ProductsModule } from './products/products.module';
+import { OrdersEnv } from './config/orders.env';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv(OrdersEnv) }),
+    HealthModule.forService('orders'),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) =>
@@ -18,6 +19,5 @@ import { ProductsModule } from './products/products.module';
     ProductsModule,
     OrdersModule,
   ],
-  controllers: [HealthController],
 })
 export class AppModule {}

@@ -8,6 +8,9 @@
     @case ('wrongCredentials') {
       <app-alert tone="danger">Wrong email or password</app-alert>
     }
+    @case ('tooManyAttempts') {
+      <app-alert tone="danger">Too many sign-in attempts. Wait a minute and try again.</app-alert>
+    }
     @case ('failed') {
       <app-alert tone="danger">Something went wrong. Try again.</app-alert>
     }

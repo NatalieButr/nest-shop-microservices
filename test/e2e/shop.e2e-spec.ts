@@ -1,11 +1,11 @@
 /**
  * Black-box tests against a running system (`npm run stack:up`), only through the public gateway API.
- * E2E_BASE_URL defaults to the gateway published by docker compose.
+ * E2E_BASE_URL defaults to the API behind nginx (docker compose publishes only the web app).
  */
 import { randomUUID } from 'crypto';
 import { CATALOG, DESIGN_KIT, ICON_PACK, WORKSHOP } from '../fixtures/catalog';
 
-const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3000/api';
+const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:8080/api';
 
 interface Response<T = any> {
   status: number;

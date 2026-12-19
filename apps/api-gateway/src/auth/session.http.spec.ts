@@ -2,6 +2,7 @@ import { INestApplication } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
+import { ThrottlerModule } from '@nestjs/throttler';
 import { Server } from 'http';
 import { AddressInfo } from 'net';
 import { configureApp } from '../app.setup';
@@ -37,6 +38,8 @@ describe('Session cookie (gateway over HTTP)', () => {
           load: [() => ({ JWT_SECRET, JWT_EXPIRES_IN_SECONDS: 3600 })],
         }),
         JwtModule.register({ secret: JWT_SECRET }),
+        // Not about rate limiting (see auth-throttle.http.spec.ts): high enough to never trigger.
+        ThrottlerModule.forRoot({ throttlers: [{ ttl: 60_000, limit: 1_000 }] }),
       ],
       controllers: [AuthController, UsersController],
       providers: [JwtAuthGuard, SessionCookie, { provide: UsersClient, useValue: usersClient }],

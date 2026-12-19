@@ -1,14 +1,15 @@
-import { postgresOptions } from '@app/common';
+import { HealthModule, postgresOptions, validateEnv } from '@app/common';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { PAYMENTS_DATABASE } from './database/database';
-import { HealthController } from './health/health.controller';
 import { PaymentsModule } from './payments/payments.module';
+import { PaymentsEnv } from './config/payments.env';
 
 @Module({
   imports: [
-    ConfigModule.forRoot({ isGlobal: true }),
+    ConfigModule.forRoot({ isGlobal: true, validate: validateEnv(PaymentsEnv) }),
+    HealthModule.forService('payments'),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) =>
@@ -16,6 +17,5 @@ import { PaymentsModule } from './payments/payments.module';
     }),
     PaymentsModule,
   ],
-  controllers: [HealthController],
 })
 export class AppModule {}

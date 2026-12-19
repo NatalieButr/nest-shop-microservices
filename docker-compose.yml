@@ -113,7 +113,7 @@ services:
         condition: service_completed_successfully
     healthcheck:
       <<: *healthcheck
-      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3001/health']
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3001/health/ready']
 
   orders:
     <<: *app
@@ -125,7 +125,7 @@ services:
         condition: service_completed_successfully
     healthcheck:
       <<: *healthcheck
-      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3002/health']
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3002/health/ready']
 
   payments:
     <<: *app
@@ -137,7 +137,7 @@ services:
         condition: service_completed_successfully
     healthcheck:
       <<: *healthcheck
-      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3003/health']
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3003/health/ready']
 
   notifications:
     <<: *app
@@ -149,7 +149,7 @@ services:
         condition: service_completed_successfully
     healthcheck:
       <<: *healthcheck
-      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3004/health']
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3004/health/ready']
 
   api-gateway:
     <<: *app
@@ -160,9 +160,12 @@ services:
       USERS_SERVICE_URL: http://users:3001
       ORDERS_SERVICE_URL: http://orders:3002
       CORS_ORIGINS: ${CORS_ORIGINS:-}
-    ports:
-      # Another port if 3000 is taken by a locally running gateway: GATEWAY_PUBLISHED_PORT=3100
-      - '${GATEWAY_PUBLISHED_PORT:-3000}:3000'
+      # Not published to the host: only nginx (web) reaches the gateway, over the private Docker
+      # network, so X-Forwarded-For (set by nginx) can be trusted for the client IP.
+      TRUST_PROXY: uniquelocal
+      # e2e suites sign up many users from one address: run them with AUTH_THROTTLE_LIMIT=1000.
+      AUTH_THROTTLE_LIMIT: ${AUTH_THROTTLE_LIMIT:-10}
+      AUTH_THROTTLE_TTL_MS: ${AUTH_THROTTLE_TTL_MS:-60000}
     depends_on:
       users:
         condition: service_healthy

@@ -74,12 +74,12 @@ scripts/
 ```bash
 cp .env.example .env      # set JWT_SECRET
 npm run stack:up          # builds images, runs migrations, starts all services
-curl localhost:3000/api/health
+curl localhost:8080/api/health   # the web app and the API: http://localhost:8080
 npm run stack:logs
 npm run stack:down
 ```
 
-One multi-stage `Dockerfile` builds any service (`--build-arg SERVICE=orders`): webpack bundle + production `node_modules`, runs as a non-root user. Migrations run in one-shot `<service>-migrate` jobs (`node main.js --migrate`); services start only after their job succeeds and never migrate themselves (`DB_MIGRATIONS_RUN=false`). Only the gateway is published to the host. If port 3000 is busy: `GATEWAY_PUBLISHED_PORT=3100 npm run stack:up`.
+One multi-stage `Dockerfile` builds any service (`--build-arg SERVICE=orders`): webpack bundle + production `node_modules`, runs as a non-root user. Migrations run in one-shot `<service>-migrate` jobs (`node main.js --migrate`); services start only after their job succeeds and never migrate themselves (`DB_MIGRATIONS_RUN=false`). Only the web app is published to the host (`WEB_PUBLISHED_PORT`, default 8080): nginx serves Angular and proxies `/api` to the gateway, which stays on the private Docker network (so the rate limit can trust the client IP that nginx forwards).
 
 ### Local development
 
@@ -95,6 +95,8 @@ npm run start:gateway     # http://localhost:3000/api/health
 ```
 
 ### Try it
+
+Against the local gateway (`start:gateway`); for the Docker stack use `localhost:8080` instead.
 
 ```bash
 curl -X POST localhost:3000/api/auth/register -H 'Content-Type: application/json' \
@@ -112,7 +114,7 @@ curl -X POST localhost:3000/api/orders -H "Authorization: Bearer <accessToken>" 
   -d '{"items":[{"productId":"10000000-0000-4000-8000-000000000001","quantity":1}]}'
 ```
 
-API docs (Swagger UI): http://localhost:3000/api/docs — the contract is also committed as [`apps/api-gateway/openapi.json`](apps/api-gateway/openapi.json) (`npm run openapi:export`; CI checks it is up to date).
+API docs (Swagger UI): http://localhost:3000/api/docs locally, http://localhost:8080/api/docs in Docker — the contract is also committed as [`apps/api-gateway/openapi.json`](apps/api-gateway/openapi.json) (`npm run openapi:export`; CI checks it is up to date).
 
 RabbitMQ management UI: http://localhost:15672 (login `shop` / `shop`).
 
@@ -121,7 +123,7 @@ RabbitMQ management UI: http://localhost:15672 (login `shop` / `shop`).
 ```bash
 npm test               # unit tests (no infrastructure needed)
 npm run test:int       # integration tests: real PostgreSQL (infra:up), each test in a fresh DB
-npm run test:e2e       # e2e through the gateway against a running stack (stack:up); E2E_BASE_URL to override
+npm run test:e2e       # e2e through nginx + gateway against a running stack (AUTH_THROTTLE_LIMIT=1000 npm run stack:up); E2E_BASE_URL to override
 npm run lint           # ESLint
 npm run format:check   # Prettier
 npm run build:all      # build every service

@@ -106,10 +106,12 @@ jobs:
         run: |
           cp .env.example .env
           sed -i "s/^JWT_SECRET=.*/JWT_SECRET=$(openssl rand -hex 32)/" .env
+          # The suites sign up many users from one address; the limit itself is covered by unit tests.
+          sed -i "s/^AUTH_THROTTLE_LIMIT=.*/AUTH_THROTTLE_LIMIT=1000/" .env
       - name: Start the stack (build images, run migrations, start services)
         run: docker compose up -d --build
-      - name: Wait for the gateway
-        run: curl --fail --silent --retry 60 --retry-delay 2 --retry-all-errors http://localhost:3000/api/health
+      - name: Wait for the API (gateway behind nginx)
+        run: curl --fail --silent --retry 60 --retry-delay 2 --retry-all-errors http://localhost:8080/api/health
       - run: npm run test:e2e
       - name: Web app is served and proxies the API
         run: |

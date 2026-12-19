@@ -11,6 +11,7 @@ import {
 import type { Response } from 'express';
 import { ApiErrorResponse } from '../openapi/api-error.dto';
 import { UsersClient } from '../users/users.client';
+import { AuthThrottle } from './auth-throttle';
 import { SESSION_COOKIE, SessionCookie } from './session-cookie';
 
 @ApiTags('auth')
@@ -23,6 +24,7 @@ export class AuthController {
 
   /** Create an account. Does not sign in: call login afterwards. */
   @Post('register')
+  @AuthThrottle()
   @ApiBadRequestResponse({ type: ApiErrorResponse, description: 'Validation failed' })
   @ApiConflictResponse({ type: ApiErrorResponse, description: 'Email is already registered' })
   register(@Body() dto: RegisterDto): Promise<PublicUser> {
@@ -34,6 +36,7 @@ export class AuthController {
    * from the body as `Authorization: Bearer <token>`.
    */
   @Post('login')
+  @AuthThrottle()
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
     type: AccessTokenResponse,

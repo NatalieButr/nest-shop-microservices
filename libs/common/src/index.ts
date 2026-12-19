@@ -24,3 +24,7 @@ export * from './outbox/outbox-cleaner';
 export * from './outbox/outbox.module';
 export * from './database/postgres-options';
 export * from './database/run-migrations';
+export * from './config/env-validation';
+export * from './health/health.module';
+export * from './health/health.controller';
+export * from './health/rabbitmq.health';

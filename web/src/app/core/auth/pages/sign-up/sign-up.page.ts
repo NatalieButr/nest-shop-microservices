@@ -13,7 +13,7 @@ import {
 } from '../../validators/credentials';
 import { OrderExplainer } from '../../components/order-explainer/order-explainer';
 
-type FormError = 'emailTaken' | 'failed';
+type FormError = 'emailTaken' | 'tooManyAttempts' | 'failed';
 
 /** specs/001-auth US-1. Sign-up = register, then login (two API calls). */
 @Component({
@@ -68,9 +68,7 @@ export class SignUpPage {
     try {
       await this._auth.register({ email, password });
     } catch (error) {
-      this.formError.set(
-        error instanceof HttpErrorResponse && error.status === 409 ? 'emailTaken' : 'failed',
-      );
+      this.formError.set(this._formErrorOf(error));
       this.submitting.set(false);
       return;
     }
@@ -84,5 +82,13 @@ export class SignUpPage {
     } finally {
       this.submitting.set(false);
     }
+  }
+
+  private _formErrorOf(error: unknown): FormError {
+    const status = error instanceof HttpErrorResponse ? error.status : 0;
+    if (status === 409) return 'emailTaken';
+    // The gateway's rate limit on register.
+    if (status === 429) return 'tooManyAttempts';
+    return 'failed';
   }
 }

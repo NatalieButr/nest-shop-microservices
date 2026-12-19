@@ -53,6 +53,11 @@ export class EventPublisher implements OnModuleInit, OnModuleDestroy {
     this.logger.log(`Published ${event} (${eventId})`);
   }
 
+  /** Used by the readiness check: amqp-connection-manager reconnects on its own, this says if it is up now. */
+  isConnected(): boolean {
+    return this.connection?.isConnected() ?? false;
+  }
+
   async onModuleDestroy() {
     await this.channel?.close();
     await this.connection?.close();

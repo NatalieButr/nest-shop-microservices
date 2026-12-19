@@ -11,6 +11,9 @@
         <a routerLink="/sign-in" [state]="{ email: form.controls.email.value }">Sign in instead</a>
       </app-alert>
     }
+    @case ('tooManyAttempts') {
+      <app-alert tone="danger">Too many sign-up attempts. Wait a minute and try again.</app-alert>
+    }
     @case ('failed') {
       <app-alert tone="danger">Something went wrong. Try again.</app-alert>
     }

@@ -1,8 +1,8 @@
 import { Controller, Get } from '@nestjs/common';
 
 /**
- * Health check — эндпоинт, который дёргают Docker, Kubernetes и балансировщики,
- * чтобы понять, жив ли сервис. Позже добавим сюда проверку соединений с БД и RabbitMQ.
+ * Liveness only: the gateway has no database or broker of its own. Downstream outages show up as
+ * 503 on the proxied calls; checking them here would mark the gateway unready for every service hiccup.
  */
 @Controller('health')
 export class HealthController {

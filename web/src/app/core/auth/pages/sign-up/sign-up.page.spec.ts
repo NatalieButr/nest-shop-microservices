@@ -119,6 +119,18 @@ describe('SignUpPage', () => {
     expect(auth.login).not.toHaveBeenCalled();
   });
 
+  it('asks to wait when the gateway rate-limits sign-up (429)', async () => {
+    auth.register.mockRejectedValue(httpError(429));
+    fill(EMAIL, PASSWORD);
+    await submit();
+
+    expect(page.querySelector('[role=alert]')?.textContent).toContain(
+      'Too many sign-up attempts. Wait a minute',
+    );
+    expect(auth.login).not.toHaveBeenCalled();
+    expect(submitButton().disabled).toBe(false);
+  });
+
   it('shows a generic error for other failures', async () => {
     auth.register.mockRejectedValue(httpError(503));
     fill(EMAIL, PASSWORD);
