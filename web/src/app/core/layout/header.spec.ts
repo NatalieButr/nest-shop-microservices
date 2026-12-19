@@ -2,7 +2,7 @@ import { signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { PublicUser } from '@api/models';
-import { AuthService } from '../auth/auth.service';
+import { AuthService } from '../auth/services/auth.service';
 import { CartService } from '../cart/cart.service';
 import { fakeCatalog, GIFT_CARD_25, ICON_PACK } from '@testing/catalog';
 import { Header } from './header';

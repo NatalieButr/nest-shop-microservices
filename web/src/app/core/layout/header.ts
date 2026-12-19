@@ -1,6 +1,6 @@
 import { Component, computed, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive } from '@angular/router';
-import { AuthService } from '../auth/auth.service';
+import { AuthService } from '../auth/services/auth.service';
 import { CartService } from '../cart/cart.service';
 import { Button } from '@shared/ui/button';
 import { Icon } from '@shared/ui/icon';
