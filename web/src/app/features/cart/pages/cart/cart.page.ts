@@ -34,8 +34,8 @@ export class CartPage {
   protected readonly catalog = inject(CatalogService);
   protected readonly auth = inject(AuthService);
   protected readonly checkout = inject(CheckoutService);
-  private readonly injector = inject(Injector);
-  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly _injector = inject(Injector);
+  private readonly _heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
   /** Prices come from the catalog: an empty cart needs none, a non-empty one waits for them. */
   protected readonly view = computed<View>(() => {
@@ -48,6 +48,6 @@ export class CartPage {
   protected remove(productId: string): void {
     this.cart.remove(productId);
     // The focused remove button is gone with its line: put focus somewhere sensible, not on <body>.
-    afterNextRender(() => this.heading().nativeElement.focus(), { injector: this.injector });
+    afterNextRender(() => this._heading().nativeElement.focus(), { injector: this._injector });
   }
 }

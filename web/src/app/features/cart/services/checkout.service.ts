@@ -14,53 +14,53 @@ import { CheckoutError } from '../types/checkout-error';
  */
 @Injectable()
 export class CheckoutService {
-  private readonly api = inject(Api);
-  private readonly auth = inject(AuthService);
-  private readonly cart = inject(CartService);
-  private readonly catalog = inject(CatalogService);
-  private readonly router = inject(Router);
+  private readonly _api = inject(Api);
+  private readonly _auth = inject(AuthService);
+  private readonly _cart = inject(CartService);
+  private readonly _catalog = inject(CatalogService);
+  private readonly _router = inject(Router);
 
-  private readonly isPlacing = signal(false);
-  private readonly lastError = signal<CheckoutError | null>(null);
+  private readonly _isPlacing = signal(false);
+  private readonly _lastError = signal<CheckoutError | null>(null);
 
   /** AC-1.3: the button shows progress and a second click does nothing. */
-  readonly placing = this.isPlacing.asReadonly();
-  readonly error = this.lastError.asReadonly();
+  readonly placing = this._isPlacing.asReadonly();
+  readonly error = this._lastError.asReadonly();
 
   /** Never rejects: the outcome is a navigation or `error()`. */
   async placeOrder(): Promise<void> {
-    if (this.isPlacing()) return;
+    if (this._isPlacing()) return;
 
     // AC-1.1: the cart is in localStorage, so it is unchanged when the customer comes back.
-    if (!this.auth.isSignedIn()) {
-      await this.router.navigate(['/sign-in'], { queryParams: { returnUrl: '/cart' } });
+    if (!this._auth.isSignedIn()) {
+      await this._router.navigate(['/sign-in'], { queryParams: { returnUrl: '/cart' } });
       return;
     }
 
-    const items = this.cart.lines().map(({ productId, quantity }) => ({ productId, quantity }));
+    const items = this._cart.lines().map(({ productId, quantity }) => ({ productId, quantity }));
     if (items.length === 0) return;
 
-    this.lastError.set(null);
-    this.isPlacing.set(true);
+    this._lastError.set(null);
+    this._isPlacing.set(true);
     try {
-      const order = await this.api.invoke(ordersCreate, { body: { items } });
+      const order = await this._api.invoke(ordersCreate, { body: { items } });
       // After the 201 only: a failed request keeps the cart. After the navigation: clearing first would
       // flash the empty cart while the order page loads.
-      await this.router.navigate(['/orders', order.id]);
-      this.cart.clear();
+      await this._router.navigate(['/orders', order.id]);
+      this._cart.clear();
     } catch (error) {
-      this.lastError.set(this.toError(error));
+      this._lastError.set(this._toError(error));
     } finally {
-      this.isPlacing.set(false);
+      this._isPlacing.set(false);
     }
   }
 
-  private toError(error: unknown): CheckoutError | null {
+  private _toError(error: unknown): CheckoutError | null {
     if (!(error instanceof HttpErrorResponse)) return 'failed';
     switch (error.status) {
       case 400:
         // The cart's prune (003 AC-1.3) drops the products the fresh catalog no longer has.
-        this.catalog.reload();
+        this._catalog.reload();
         return 'unavailable';
       case 401:
         return null; // sessionExpiredInterceptor already sends the customer to sign in

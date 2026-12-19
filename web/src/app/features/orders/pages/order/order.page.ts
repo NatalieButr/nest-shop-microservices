@@ -36,14 +36,14 @@ export class OrderPage {
   readonly id = input.required<string>();
 
   protected readonly tracker = inject(OrderTracker);
-  private readonly catalog = inject(CatalogService);
+  private readonly _catalog = inject(CatalogService);
   protected readonly Status = OrderStatus;
-  private readonly heading = viewChild.required<ElementRef<HTMLElement>>('heading');
+  private readonly _heading = viewChild.required<ElementRef<HTMLElement>>('heading');
 
   /** The order once loaded and the catalog (product names) is no longer loading. */
   protected readonly order = computed(() => {
     const state = this.tracker.state();
-    return state.kind === 'ready' && this.catalog.status() !== 'loading' ? state.order : null;
+    return state.kind === 'ready' && this._catalog.status() !== 'loading' ? state.order : null;
   });
 
   protected readonly view = computed(() => {
@@ -60,7 +60,7 @@ export class OrderPage {
 
   protected readonly lines = computed(() => {
     const order = this.order();
-    return order ? orderLines(order, (id) => this.catalog.find(id)) : [];
+    return order ? orderLines(order, (id) => this._catalog.find(id)) : [];
   });
 
   constructor() {
@@ -69,6 +69,6 @@ export class OrderPage {
       untracked(() => this.tracker.track(id));
     });
     // Arriving from "Place order": the new page is read out from its heading.
-    afterNextRender(() => this.heading().nativeElement.focus());
+    afterNextRender(() => this._heading().nativeElement.focus());
   }
 }

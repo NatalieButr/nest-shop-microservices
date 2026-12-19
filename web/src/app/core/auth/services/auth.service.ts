@@ -12,37 +12,37 @@ import { sessionCheck } from './session-check';
  */
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private readonly api = inject(Api);
-  private readonly currentUser = signal<PublicUser | null | undefined>(undefined);
+  private readonly _api = inject(Api);
+  private readonly _currentUser = signal<PublicUser | null | undefined>(undefined);
 
-  readonly user: Signal<PublicUser | null | undefined> = this.currentUser.asReadonly();
+  readonly user: Signal<PublicUser | null | undefined> = this._currentUser.asReadonly();
   readonly isSignedIn = computed(() => !!this.user());
 
   /** Called once on app start: asks the API who the cookie belongs to. Never rejects. */
   async loadSession(): Promise<void> {
     try {
-      this.currentUser.set(await this.api.invoke(usersMe, {}, sessionCheck()));
+      this._currentUser.set(await this._api.invoke(usersMe, {}, sessionCheck()));
     } catch {
       // 401 = no session. 5xx / network: we can't tell, so act as signed out rather than block start-up.
-      this.currentUser.set(null);
+      this._currentUser.set(null);
     }
   }
 
   /** Creates the account. Does not sign in: the API keeps register and login separate. Rejects with HttpErrorResponse. */
   async register(credentials: RegisterDto): Promise<void> {
-    await this.api.invoke(authRegister, { body: credentials }, sessionCheck());
+    await this._api.invoke(authRegister, { body: credentials }, sessionCheck());
   }
 
   /** The gateway sets the session cookie; then we ask who we are. Rejects with HttpErrorResponse. */
   async login(credentials: LoginDto): Promise<void> {
-    await this.api.invoke(authLogin, { body: credentials }, sessionCheck());
-    this.currentUser.set(await this.api.invoke(usersMe, {}, sessionCheck()));
+    await this._api.invoke(authLogin, { body: credentials }, sessionCheck());
+    this._currentUser.set(await this._api.invoke(usersMe, {}, sessionCheck()));
   }
 
   /** Never rejects: if the API fails, the user is still signed out in this tab (plan: "ignore errors"). */
   async logout(): Promise<void> {
     try {
-      await this.api.invoke(authLogout, {}, sessionCheck());
+      await this._api.invoke(authLogout, {}, sessionCheck());
     } catch {
       // The cookie may survive until it expires; the next /users/me after a reload decides.
     } finally {
@@ -52,6 +52,6 @@ export class AuthService {
 
   /** Forgets the user in this tab only. sessionExpiredInterceptor calls it when the cookie is no longer valid. */
   clearSession(): void {
-    this.currentUser.set(null);
+    this._currentUser.set(null);
   }
 }

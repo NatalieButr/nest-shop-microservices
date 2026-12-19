@@ -20,8 +20,8 @@ type FormError = 'wrongCredentials' | 'failed';
   styleUrl: '../auth-page.scss',
 })
 export class SignInPage {
-  private readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
+  private readonly _auth = inject(AuthService);
+  private readonly _router = inject(Router);
 
   /** Set by authGuard and sessionExpiredInterceptor; checked by safeReturnUrl before use. */
   readonly returnUrl = input<string>();
@@ -30,7 +30,7 @@ export class SignInPage {
 
   protected readonly form = inject(NonNullableFormBuilder).group({
     // Sign-up passes the email in the navigation state, not in the URL (it would end up in history).
-    email: [this.emailFromNavigation(), emailValidators],
+    email: [this._emailFromNavigation(), emailValidators],
     // No length rules: they are for new passwords and may change after an account was created.
     password: ['', Validators.required],
   });
@@ -38,9 +38,9 @@ export class SignInPage {
   protected readonly submitting = signal(false);
   protected readonly formError = signal<FormError | null>(null);
   /** The notice explains the last sign-out until the user tries again. */
-  private readonly attempted = signal(false);
+  private readonly _attempted = signal(false);
   protected readonly sessionExpired = computed(
-    () => this.reason() === 'expired' && !this.attempted(),
+    () => this.reason() === 'expired' && !this._attempted(),
   );
 
   protected readonly messages = {
@@ -58,11 +58,11 @@ export class SignInPage {
     if (this.form.invalid) return;
 
     this.submitting.set(true);
-    this.attempted.set(true);
+    this._attempted.set(true);
     this.formError.set(null);
 
     try {
-      await this.auth.login(this.form.getRawValue());
+      await this._auth.login(this.form.getRawValue());
     } catch (error) {
       // Same message for an unknown email and a wrong password (AC-2.2): the API does the same.
       this.formError.set(
@@ -73,14 +73,14 @@ export class SignInPage {
     }
 
     try {
-      await this.router.navigateByUrl(safeReturnUrl(this.returnUrl()));
+      await this._router.navigateByUrl(safeReturnUrl(this.returnUrl()));
     } finally {
       this.submitting.set(false);
     }
   }
 
-  private emailFromNavigation(): string {
-    const email: unknown = this.router.currentNavigation()?.extras.state?.['email'];
+  private _emailFromNavigation(): string {
+    const email: unknown = this._router.currentNavigation()?.extras.state?.['email'];
     return typeof email === 'string' ? email : '';
   }
 }

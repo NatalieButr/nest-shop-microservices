@@ -18,12 +18,12 @@ type View = 'loading' | 'error' | 'empty' | 'list';
   styleUrl: './orders.page.scss',
 })
 export class OrdersPage {
-  private readonly api = inject(Api);
+  private readonly _api = inject(Api);
 
   /** Loaded on every visit, not cached: a PENDING order may be PAID by now. */
   protected readonly placeholders = [1, 2, 3];
 
-  protected readonly orders = resource({ loader: () => this.api.invoke(ordersFindAll) });
+  protected readonly orders = resource({ loader: () => this._api.invoke(ordersFindAll) });
 
   protected readonly view = computed<View>(() => {
     if (this.orders.status() === 'error') {

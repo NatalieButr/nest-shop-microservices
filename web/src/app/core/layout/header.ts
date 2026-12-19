@@ -17,12 +17,12 @@ import { Icon } from '@shared/ui/icon';
   host: { role: 'banner' },
 })
 export class Header {
-  private readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
+  private readonly _auth = inject(AuthService);
+  private readonly _router = inject(Router);
 
-  protected readonly user = this.auth.user;
-  private readonly cart = inject(CartService);
-  protected readonly cartCount = this.cart.count;
+  protected readonly user = this._auth.user;
+  private readonly _cart = inject(CartService);
+  protected readonly cartCount = this._cart.count;
   /** The badge is decoration; the link says the count in words. */
   protected readonly cartLabel = computed(() => {
     const count = this.cartCount();
@@ -36,10 +36,10 @@ export class Header {
     if (this.signingOut()) return;
     this.signingOut.set(true);
     try {
-      await this.auth.logout();
+      await this._auth.logout();
       // 003 AC-3.2: shared devices. Not on an expired session: the user didn't ask to leave.
-      this.cart.clear();
-      await this.router.navigateByUrl('/');
+      this._cart.clear();
+      await this._router.navigateByUrl('/');
     } finally {
       this.signingOut.set(false);
     }

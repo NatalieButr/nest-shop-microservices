@@ -11,13 +11,13 @@ export type CatalogStatus = 'loading' | 'error' | 'ready';
  */
 @Injectable({ providedIn: 'root' })
 export class CatalogService {
-  private readonly api = inject(Api);
+  private readonly _api = inject(Api);
 
   // resource() over the generated client's Promise: status, error and reload come with it.
-  private readonly catalog = resource({ loader: () => this.api.invoke(productsFindAll) });
+  private readonly _catalog = resource({ loader: () => this._api.invoke(productsFindAll) });
 
   readonly status: Signal<CatalogStatus> = computed(() => {
-    switch (this.catalog.status()) {
+    switch (this._catalog.status()) {
       case 'error':
         return 'error';
       case 'resolved':
@@ -30,17 +30,17 @@ export class CatalogService {
 
   /** Empty while loading or after an error. value() itself throws in the error state. */
   readonly products: Signal<ProductView[]> = computed(() =>
-    this.catalog.hasValue() ? this.catalog.value() : [],
+    this._catalog.hasValue() ? this._catalog.value() : [],
   );
 
-  private readonly byId = computed(() => new Map(this.products().map((p) => [p.id, p])));
+  private readonly _byId = computed(() => new Map(this.products().map((p) => [p.id, p])));
 
   /** "Try again" (AC-1.2). */
   reload(): void {
-    this.catalog.reload();
+    this._catalog.reload();
   }
 
   find(id: string): ProductView | undefined {
-    return this.byId().get(id);
+    return this._byId().get(id);
   }
 }

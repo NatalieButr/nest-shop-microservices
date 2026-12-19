@@ -23,8 +23,8 @@ type FormError = 'emailTaken' | 'failed';
   styleUrl: '../auth-page.scss',
 })
 export class SignUpPage {
-  private readonly auth = inject(AuthService);
-  private readonly router = inject(Router);
+  private readonly _auth = inject(AuthService);
+  private readonly _router = inject(Router);
 
   protected readonly form = inject(NonNullableFormBuilder).group(
     {
@@ -66,7 +66,7 @@ export class SignUpPage {
     this.formError.set(null);
 
     try {
-      await this.auth.register({ email, password });
+      await this._auth.register({ email, password });
     } catch (error) {
       this.formError.set(
         error instanceof HttpErrorResponse && error.status === 409 ? 'emailTaken' : 'failed',
@@ -76,11 +76,11 @@ export class SignUpPage {
     }
 
     try {
-      await this.auth.login({ email, password });
-      await this.router.navigateByUrl('/');
+      await this._auth.login({ email, password });
+      await this._router.navigateByUrl('/');
     } catch {
       // The account exists, only the sign-in failed: let the user sign in by hand.
-      await this.router.navigate(['/sign-in'], { state: { email } });
+      await this._router.navigate(['/sign-in'], { state: { email } });
     } finally {
       this.submitting.set(false);
     }

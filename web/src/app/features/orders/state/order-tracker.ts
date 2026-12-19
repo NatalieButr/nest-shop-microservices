@@ -24,67 +24,67 @@ export type OrderState =
  */
 @Injectable()
 export class OrderTracker {
-  private readonly api = inject(Api);
+  private readonly _api = inject(Api);
 
-  private readonly current = signal<OrderState>({ kind: 'loading' });
-  private readonly timedOut = signal(false);
+  private readonly _current = signal<OrderState>({ kind: 'loading' });
+  private readonly _timedOut = signal(false);
 
-  readonly state = this.current.asReadonly();
+  readonly state = this._current.asReadonly();
   /** AC-2.4: polling stopped while the order is still PENDING. */
-  readonly stillProcessing = this.timedOut.asReadonly();
+  readonly stillProcessing = this._timedOut.asReadonly();
 
-  private id: string | null = null;
-  private round = 0;
-  private timer: ReturnType<typeof setTimeout> | undefined;
+  private _id: string | null = null;
+  private _round = 0;
+  private _timer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.stop());
+    inject(DestroyRef).onDestroy(() => this._stop());
   }
 
   track(id: string): void {
-    this.id = id;
-    this.current.set({ kind: 'loading' });
-    this.start();
+    this._id = id;
+    this._current.set({ kind: 'loading' });
+    this._start();
   }
 
   /** "Refresh" after AC-2.4, "Try again" after a load error: a new round of up to POLL_TIMEOUT_MS. */
   refresh(): void {
-    if (this.id === null) return;
-    if (this.current().kind !== 'ready') this.current.set({ kind: 'loading' });
-    this.start();
+    if (this._id === null) return;
+    if (this._current().kind !== 'ready') this._current.set({ kind: 'loading' });
+    this._start();
   }
 
-  private start(): void {
-    this.stop();
-    this.timedOut.set(false);
-    void this.check(this.id!, this.round, Date.now() + POLL_TIMEOUT_MS);
+  private _start(): void {
+    this._stop();
+    this._timedOut.set(false);
+    void this._check(this._id!, this._round, Date.now() + POLL_TIMEOUT_MS);
   }
 
-  private stop(): void {
-    this.round++;
-    clearTimeout(this.timer);
+  private _stop(): void {
+    this._round++;
+    clearTimeout(this._timer);
   }
 
-  private async check(id: string, round: number, deadline: number): Promise<void> {
+  private async _check(id: string, round: number, deadline: number): Promise<void> {
     let order: OrderView | undefined;
     try {
-      order = await this.api.invoke(ordersFindOne, { id });
+      order = await this._api.invoke(ordersFindOne, { id });
     } catch (error) {
-      if (round !== this.round) return;
+      if (round !== this._round) return;
       const status = error instanceof HttpErrorResponse ? error.status : 0;
       // 400: a malformed id (the gateway's ParseUUIDPipe) is not found either.
-      if (status === 404 || status === 400) return this.current.set({ kind: 'not-found' });
+      if (status === 404 || status === 400) return this._current.set({ kind: 'not-found' });
       if (status === 401) return; // sessionExpiredInterceptor takes over
       // A failed first load is shown; a failed check during polling is skipped, the next one may work.
-      if (this.current().kind !== 'ready') return this.current.set({ kind: 'error' });
+      if (this._current().kind !== 'ready') return this._current.set({ kind: 'error' });
     }
-    if (round !== this.round) return;
+    if (round !== this._round) return;
 
     if (order) {
-      this.current.set({ kind: 'ready', order });
+      this._current.set({ kind: 'ready', order });
       if (order.status !== OrderStatus.PENDING) return;
     }
-    if (Date.now() >= deadline) return this.timedOut.set(true);
-    this.timer = setTimeout(() => void this.check(id, round, deadline), POLL_INTERVAL_MS);
+    if (Date.now() >= deadline) return this._timedOut.set(true);
+    this._timer = setTimeout(() => void this._check(id, round, deadline), POLL_INTERVAL_MS);
   }
 }

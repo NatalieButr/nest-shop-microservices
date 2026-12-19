@@ -27,18 +27,18 @@ export const CART_STORAGE_KEY = 'nest-shop.cart';
  */
 @Injectable({ providedIn: 'root' })
 export class CartService {
-  private readonly catalog = inject(CatalogService);
-  private readonly cartLines = signal<readonly CartLine[]>(readStoredLines());
+  private readonly _catalog = inject(CatalogService);
+  private readonly _cartLines = signal<readonly CartLine[]>(readStoredLines());
 
-  readonly lines = this.cartLines.asReadonly();
+  readonly lines = this._cartLines.asReadonly();
   /** Items, not lines: two of one product count as 2 (header badge, summary). */
   readonly count = computed(() => this.lines().reduce((sum, line) => sum + line.quantity, 0));
-  private readonly ids = computed(() => new Set(this.lines().map((line) => line.productId)));
+  private readonly _ids = computed(() => new Set(this.lines().map((line) => line.productId)));
 
   /** Lines whose product is in the catalog, with current prices. Empty while the catalog loads. */
   readonly items = computed<CartItem[]>(() =>
     this.lines().flatMap(({ productId, quantity }) => {
-      const product = this.catalog.find(productId);
+      const product = this._catalog.find(productId);
       return product ? [{ product, quantity, lineTotal: product.price * quantity }] : [];
     }),
   );
@@ -50,39 +50,39 @@ export class CartService {
 
     // AC-1.3: a product gone from the catalog leaves the cart. Only a loaded catalog can say a product is gone.
     effect(() => {
-      if (this.catalog.status() !== 'ready') return;
-      const known = new Set(this.catalog.products().map((p) => p.id));
+      if (this._catalog.status() !== 'ready') return;
+      const known = new Set(this._catalog.products().map((p) => p.id));
       const lines = this.lines();
       if (lines.every((line) => known.has(line.productId))) return;
-      this.cartLines.set(lines.filter((line) => known.has(line.productId)));
+      this._cartLines.set(lines.filter((line) => known.has(line.productId)));
     });
   }
 
   has(productId: string): boolean {
-    return this.ids().has(productId);
+    return this._ids().has(productId);
   }
 
   /** Quantity 1. Already in the cart → nothing (002 AC-2.2: the card links to the cart instead). */
   add(productId: string): void {
     if (this.has(productId)) return;
-    this.cartLines.update((lines) => [...lines, { productId, quantity: 1 }]);
+    this._cartLines.update((lines) => [...lines, { productId, quantity: 1 }]);
   }
 
   /** Kept within 1–MAX_QUANTITY; not a whole number or not in the cart → nothing. */
   setQuantity(productId: string, quantity: number): void {
     if (!Number.isInteger(quantity)) return;
     const clamped = Math.min(Math.max(quantity, 1), MAX_QUANTITY);
-    this.cartLines.update((lines) =>
+    this._cartLines.update((lines) =>
       lines.map((line) => (line.productId === productId ? { ...line, quantity: clamped } : line)),
     );
   }
 
   remove(productId: string): void {
-    this.cartLines.update((lines) => lines.filter((line) => line.productId !== productId));
+    this._cartLines.update((lines) => lines.filter((line) => line.productId !== productId));
   }
 
   clear(): void {
-    this.cartLines.set([]);
+    this._cartLines.set([]);
   }
 }
 

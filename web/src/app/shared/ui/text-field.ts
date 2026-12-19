@@ -31,12 +31,12 @@ export class TextField {
   protected readonly id = `field-${nextId++}`;
 
   // FormControl state is not a signal: re-read it on every control event (value, status, touched).
-  private readonly controlEvent = toSignal(
+  private readonly _controlEvent = toSignal(
     toObservable(this.control).pipe(switchMap((c) => c.events)),
   );
 
   protected readonly error = computed(() => {
-    this.controlEvent();
+    this._controlEvent();
     const control = this.control();
     if (!control.touched) return null;
     const errors = { ...control.errors, ...this.extraErrors() };
