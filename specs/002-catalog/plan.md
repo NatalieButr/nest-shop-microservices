@@ -20,7 +20,7 @@
 | `CategoryChip` | presentational | Input `category`: soft background, strong text, icon |
 | `Header` (001) | smart | Gets the cart button: link to `/cart`, count badge when the cart is not empty |
 
-Category look in one place: `CATEGORIES: Record<ProductCategory, { label, icon, token }>` (`catalog/category.ts`).
+Category look in one place: `CATEGORIES: Record<ProductCategory, { label, icon, token }>` (`shared/category.ts`).
 `Record` over the enum makes the compiler fail when the API adds a category and we forget it.
 Colours come from the `--color-cat-<token>` / `--color-cat-<token>-soft` CSS variables (design system).
 

@@ -7,8 +7,8 @@ import {
 } from '@angular/core';
 import { provideRouter, withComponentInputBinding } from '@angular/router';
 import { routes } from './app.routes';
-import { AuthService } from './auth/auth.service';
-import { sessionExpiredInterceptor } from './auth/session-expired.interceptor';
+import { AuthService } from '@core/auth/auth.service';
+import { sessionExpiredInterceptor } from '@core/auth/session-expired.interceptor';
 
 export const appConfig: ApplicationConfig = {
   providers: [

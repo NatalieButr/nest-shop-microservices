@@ -1,0 +1,211 @@
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { TestBed } from '@angular/core/testing';
+import { PublicUser } from '@api/models';
+import { AuthService } from './auth.service';
+import { SESSION_CHECK } from './session-check';
+
+const USER: PublicUser = {
+  id: '7d2c3b4e-1f0a-4e2b-9c1d-2a3b4c5d6e7f',
+  email: 'natalie@example.com',
+  createdAt: '2026-12-01T10:00:00.000Z',
+};
+
+/** 001-auth T1 — AC-2.3: a reload keeps the user signed in (the cookie survives, the app asks who it is). */
+describe('AuthService', () => {
+  let auth: AuthService;
+  let http: HttpTestingController;
+
+  beforeEach(() => {
+    TestBed.configureTestingModule({
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    auth = TestBed.inject(AuthService);
+    http = TestBed.inject(HttpTestingController);
+  });
+
+  afterEach(() => http.verify());
+
+  /** Starts loadSession() and answers the /users/me request it must make. */
+  const loadSessionAnswering = (
+    answer: (req: ReturnType<HttpTestingController['expectOne']>) => void,
+  ) => {
+    const done = auth.loadSession();
+    const req = http.expectOne('/api/users/me');
+    expect(req.request.method).toBe('GET');
+    answer(req);
+    return done;
+  };
+
+  it('does not know the user before the session is loaded', () => {
+    expect(auth.user()).toBeUndefined();
+    expect(auth.isSignedIn()).toBe(false);
+  });
+
+  it('keeps the user when the cookie is valid (200)', async () => {
+    await loadSessionAnswering((req) => req.flush(USER));
+
+    expect(auth.user()).toEqual(USER);
+    expect(auth.isSignedIn()).toBe(true);
+  });
+
+  it('marks the visitor as signed out when there is no valid session (401)', async () => {
+    await loadSessionAnswering((req) =>
+      req.flush(
+        { statusCode: 401, message: 'Missing token' },
+        { status: 401, statusText: 'Unauthorized' },
+      ),
+    );
+
+    expect(auth.user()).toBeNull();
+    expect(auth.isSignedIn()).toBe(false);
+  });
+
+  it('does not break app start when the API is down: resolves and treats the visitor as signed out', async () => {
+    await expect(
+      loadSessionAnswering((req) =>
+        req.flush(null, { status: 503, statusText: 'Service Unavailable' }),
+      ),
+    ).resolves.toBeUndefined();
+
+    expect(auth.user()).toBeNull();
+  });
+
+  it('survives a network error too', async () => {
+    await expect(
+      loadSessionAnswering((req) => req.error(new ProgressEvent('error'))),
+    ).resolves.toBeUndefined();
+
+    expect(auth.user()).toBeNull();
+  });
+
+  it('exposes the user read-only (only AuthService changes it)', () => {
+    expect('set' in auth.user).toBe(false);
+  });
+
+  describe('register (001-auth T3)', () => {
+    const credentials = { email: USER.email, password: 'correct-horse' };
+
+    it('posts the credentials and does not sign in by itself', async () => {
+      const done = auth.register(credentials);
+      const req = http.expectOne('/api/auth/register');
+      expect(req.request.method).toBe('POST');
+      expect(req.request.body).toEqual(credentials);
+      req.flush(USER, { status: 201, statusText: 'Created' });
+      await done;
+
+      expect(auth.user()).toBeUndefined();
+    });
+
+    it('rejects with the HTTP error, so the page can tell "email taken" (409) apart', async () => {
+      const done = auth.register(credentials);
+      http
+        .expectOne('/api/auth/register')
+        .flush({ message: 'Email already registered' }, { status: 409, statusText: 'Conflict' });
+
+      await expect(done).rejects.toBeInstanceOf(HttpErrorResponse);
+      await expect(done).rejects.toMatchObject({ status: 409 });
+    });
+  });
+
+  describe('login (001-auth T3/T4)', () => {
+    const credentials = { email: USER.email, password: 'correct-horse' };
+
+    it('signs in, then loads the user (the cookie is httpOnly, so we ask /users/me)', async () => {
+      const done = auth.login(credentials);
+      const login = http.expectOne('/api/auth/login');
+      expect(login.request.method).toBe('POST');
+      expect(login.request.body).toEqual(credentials);
+      login.flush({ accessToken: 'jwt' });
+      // The second request starts only after the first one resolved.
+      (await vi.waitFor(() => http.expectOne('/api/users/me'))).flush(USER);
+      await done;
+
+      expect(auth.user()).toEqual(USER);
+      expect(auth.isSignedIn()).toBe(true);
+    });
+
+    it('rejects on wrong credentials and stays signed out', async () => {
+      const done = auth.login(credentials);
+      http
+        .expectOne('/api/auth/login')
+        .flush({ message: 'Invalid credentials' }, { status: 401, statusText: 'Unauthorized' });
+
+      await expect(done).rejects.toMatchObject({ status: 401 });
+      expect(auth.isSignedIn()).toBe(false);
+    });
+  });
+
+  describe('logout (001-auth T5)', () => {
+    const signIn = async () => {
+      await loadSessionAnswering((req) => req.flush(USER));
+      expect(auth.isSignedIn()).toBe(true);
+    };
+
+    it('clears the cookie on the server and forgets the user (AC-3.1)', async () => {
+      await signIn();
+      const done = auth.logout();
+      const req = http.expectOne('/api/auth/logout');
+      expect(req.request.method).toBe('POST');
+      req.flush(null, { status: 204, statusText: 'No Content' });
+      await done;
+
+      expect(auth.user()).toBeNull();
+    });
+
+    it('signs out locally even when the API fails', async () => {
+      await signIn();
+      const done = auth.logout();
+      http
+        .expectOne('/api/auth/logout')
+        .flush(null, { status: 503, statusText: 'Service Unavailable' });
+
+      await expect(done).resolves.toBeUndefined();
+      expect(auth.user()).toBeNull();
+    });
+  });
+
+  describe('session checks (001-auth T6)', () => {
+    const credentials = { email: USER.email, password: 'correct-horse' };
+
+    /** Its 401s are expected answers, so sessionExpiredInterceptor must not redirect on them. */
+    const markedAsSessionCheck = (req: ReturnType<HttpTestingController['expectOne']>) =>
+      req.request.context.get(SESSION_CHECK);
+
+    it('marks every auth call', async () => {
+      const loaded = auth.loadSession();
+      const me = http.expectOne('/api/users/me');
+      expect(markedAsSessionCheck(me)).toBe(true);
+      me.flush(null, { status: 401, statusText: 'Unauthorized' });
+      await loaded;
+
+      const registered = auth.register(credentials);
+      const register = http.expectOne('/api/auth/register');
+      expect(markedAsSessionCheck(register)).toBe(true);
+      register.flush(USER);
+      await registered;
+
+      const loggedIn = auth.login(credentials);
+      const login = http.expectOne('/api/auth/login');
+      expect(markedAsSessionCheck(login)).toBe(true);
+      login.flush({ accessToken: 'jwt' });
+      const meAfterLogin = await vi.waitFor(() => http.expectOne('/api/users/me'));
+      expect(markedAsSessionCheck(meAfterLogin)).toBe(true);
+      meAfterLogin.flush(USER);
+      await loggedIn;
+
+      const loggedOut = auth.logout();
+      const logout = http.expectOne('/api/auth/logout');
+      expect(markedAsSessionCheck(logout)).toBe(true);
+      logout.flush(null, { status: 204, statusText: 'No Content' });
+      await loggedOut;
+    });
+
+    it('clearSession() forgets the user without calling the API', async () => {
+      await loadSessionAnswering((req) => req.flush(USER));
+      auth.clearSession();
+
+      expect(auth.user()).toBeNull();
+    });
+  });
+});

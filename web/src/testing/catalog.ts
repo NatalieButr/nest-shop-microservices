@@ -1,6 +1,6 @@
 import { signal } from '@angular/core';
-import { ProductCategory, ProductView } from '../app/api/models';
-import { CatalogService, CatalogStatus } from '../app/catalog/catalog.service';
+import { ProductCategory, ProductView } from '@api/models';
+import { CatalogService, CatalogStatus } from '@core/catalog/catalog.service';
 
 /** Three products from the real catalog (specs/000-product), for specs. */
 export const ICON_PACK: ProductView = {
