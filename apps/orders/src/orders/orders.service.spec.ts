@@ -1,5 +1,6 @@
 import {
   EVENTS,
+  OrderCancelledEvent,
   OrderCreatedEvent,
   OrderStatus,
   OutboxService,
@@ -7,12 +8,12 @@ import {
 } from '@app/common';
 import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { randomUUID } from 'crypto';
-import { Repository } from 'typeorm';
+import { FindOperator, Repository } from 'typeorm';
 import { FakeOutbox } from '@app/common/testing/fake-outbox';
 import { Product } from '../products/product.entity';
 import { ProductsService } from '../products/products.service';
 import { Order } from './order.entity';
-import { OrdersService } from './orders.service';
+import { OrdersService, PAYMENT_TIMEOUT_REASON } from './orders.service';
 
 const ALICE = 'a1a1a1a1-0000-4000-8000-000000000001';
 const BOB = 'b2b2b2b2-0000-4000-8000-000000000002';
@@ -34,8 +35,9 @@ const COURSE: Product = {
 const UNKNOWN_PRODUCT = '99999999-9999-4999-8999-999999999999';
 
 /**
- * Minimal in-memory stand-in for Repository<Order>: supports create/save and
- * find/findOne/findBy/findOneBy with simple equality `where`, so any of those query styles works.
+ * Minimal in-memory stand-in for Repository<Order>: supports create/save/update and
+ * find/findOne/findBy/findOneBy with equality or LessThan in `where`, `order` and `take`,
+ * so any of those query styles works (also through tx.manager).
  */
 class InMemoryOrders {
   rows: Order[] = [];
@@ -55,14 +57,14 @@ class InMemoryOrders {
     return order;
   });
 
-  findBy = jest.fn(async (where: Partial<Order>) => this.rows.filter((row) => matches(row, where)));
+  findBy = jest.fn(async (where: Where) => this.rows.filter((row) => matches(row, where)));
   find = jest.fn(async (options: FindOptions = {}) =>
-    sortRows(await this.findBy(options.where ?? {}), options.order),
+    sortRows(await this.findBy(options.where ?? {}), options.order).slice(0, options.take),
   );
-  findOneBy = jest.fn(async (where: Partial<Order>) => (await this.findBy(where))[0] ?? null);
-  findOne = jest.fn(async (options: { where: Partial<Order> }) => this.findOneBy(options.where));
+  findOneBy = jest.fn(async (where: Where) => (await this.findBy(where))[0] ?? null);
+  findOne = jest.fn(async (options: { where: Where }) => this.findOneBy(options.where));
 
-  update = jest.fn(async (where: Partial<Order>, changes: Partial<Order>) => {
+  update = jest.fn(async (where: Where, changes: Partial<Order>) => {
     const rows = await this.findBy(where);
     rows.forEach((row) => Object.assign(row, changes));
     return { affected: rows.length, raw: [], generatedMaps: [] };
@@ -85,7 +87,8 @@ class InMemoryOrders {
   }
 }
 
-type FindOptions = { where?: Partial<Order>; order?: Record<string, unknown> };
+type Where = { [K in keyof Order]?: Order[K] | FindOperator<Order[K]> };
+type FindOptions = { where?: Where; order?: Record<string, unknown>; take?: number };
 
 const SORTABLE = ['createdAt', 'id'] as const;
 
@@ -114,8 +117,18 @@ function sortRows(rows: Order[], order: FindOptions['order']): Order[] {
   });
 }
 
-function matches(row: Order, where: Partial<Order>): boolean {
-  return Object.entries(where).every(([key, value]) => row[key as keyof Order] === value);
+function matches(row: Order, where: Where): boolean {
+  return Object.entries(where).every(([key, expected]) => {
+    const actual = row[key as keyof Order];
+    if (!(expected instanceof FindOperator)) return actual === expected;
+    if (expected.type !== 'lessThan') {
+      throw new Error(`InMemoryOrders: where ${key} ${expected.type} is not supported`);
+    }
+    const bound: unknown = expected.value;
+    return actual instanceof Date && bound instanceof Date
+      ? actual.getTime() < bound.getTime()
+      : (actual as number) < (bound as number);
+  });
 }
 
 describe('OrdersService', () => {
@@ -365,6 +378,124 @@ describe('OrdersService', () => {
 
     it('does not throw for an unknown order', async () => {
       await expect(service.cancel(randomUUID(), 'Card declined')).resolves.toBeUndefined();
+    });
+  });
+
+  describe('cancelExpired', () => {
+    const CUTOFF = new Date('2026-12-19T11:55:00.000Z');
+    const minutes = (n: number) => new Date(CUTOFF.getTime() + n * 60_000);
+    const cancelledEvents = () =>
+      outbox.storedEvents(EVENTS.ORDER_CANCELLED) as OrderCancelledEvent[];
+
+    it('cancels a PENDING order created before the cutoff, with the timeout reason', async () => {
+      const expired = orders.seed({ createdAt: minutes(-10) });
+
+      expect(await service.cancelExpired(CUTOFF, 100)).toBe(1);
+      expect(expired).toMatchObject({
+        status: OrderStatus.CANCELLED,
+        cancelReason: PAYMENT_TIMEOUT_REASON,
+      });
+    });
+
+    it('leaves orders created at or after the cutoff PENDING', async () => {
+      const atCutoff = orders.seed({ createdAt: minutes(0) });
+      const fresh = orders.seed({ createdAt: minutes(3) });
+
+      expect(await service.cancelExpired(CUTOFF, 100)).toBe(0);
+      expect([atCutoff.status, fresh.status]).toEqual([OrderStatus.PENDING, OrderStatus.PENDING]);
+    });
+
+    it('does not touch PAID or CANCELLED orders, however old they are', async () => {
+      const paid = orders.seed({ createdAt: minutes(-60), status: OrderStatus.PAID });
+      const declined = orders.seed({
+        createdAt: minutes(-60),
+        status: OrderStatus.CANCELLED,
+        cancelReason: 'Card declined',
+      });
+
+      expect(await service.cancelExpired(CUTOFF, 100)).toBe(0);
+      expect(paid.status).toBe(OrderStatus.PAID);
+      expect(declined.cancelReason).toBe('Card declined');
+      expect(cancelledEvents()).toEqual([]);
+    });
+
+    it('stores order.cancelled for every cancelled order, matching the contract', async () => {
+      const alice = orders.seed({ userId: ALICE, createdAt: minutes(-20) });
+      const bob = orders.seed({ userId: BOB, createdAt: minutes(-10) });
+
+      await service.cancelExpired(CUTOFF, 100);
+
+      expect(cancelledEvents()).toEqual([
+        {
+          orderId: alice.id,
+          userId: ALICE,
+          totalAmount: 12900,
+          reason: PAYMENT_TIMEOUT_REASON,
+          occurredAt: expect.any(String),
+        },
+        {
+          orderId: bob.id,
+          userId: BOB,
+          totalAmount: 12900,
+          reason: PAYMENT_TIMEOUT_REASON,
+          occurredAt: expect.any(String),
+        },
+      ]);
+      expect(new Date(cancelledEvents()[0].occurredAt).toISOString()).toBe(
+        cancelledEvents()[0].occurredAt,
+      );
+    });
+
+    it('cancels at most `limit` orders, the oldest first', async () => {
+      const oldest = orders.seed({ createdAt: minutes(-30) });
+      const older = orders.seed({ createdAt: minutes(-20) });
+      const old = orders.seed({ createdAt: minutes(-10) });
+
+      expect(await service.cancelExpired(CUTOFF, 2)).toBe(2);
+      expect([oldest.status, older.status, old.status]).toEqual([
+        OrderStatus.CANCELLED,
+        OrderStatus.CANCELLED,
+        OrderStatus.PENDING,
+      ]);
+    });
+
+    it('leaves an order alone when its payment succeeds while the timeout runs', async () => {
+      const racing = orders.seed({ createdAt: minutes(-10) });
+      // payment.succeeded is handled right after the expired orders were read.
+      const readRows = orders.findBy.getMockImplementation()!;
+      orders.findBy.mockImplementationOnce(async (where) => {
+        const rows = await readRows(where);
+        rows.forEach((row) => (row.status = OrderStatus.PAID));
+        return rows;
+      });
+
+      expect(await service.cancelExpired(CUTOFF, 100)).toBe(0);
+      expect(racing).toMatchObject({ status: OrderStatus.PAID, cancelReason: null });
+      expect(cancelledEvents()).toEqual([]);
+    });
+
+    it('writes the cancel through the transaction (tx.manager), together with its event', async () => {
+      orders.seed({ createdAt: minutes(-10) });
+
+      await service.cancelExpired(CUTOFF, 100);
+
+      expect(outbox.writesOf(Order)).toEqual([
+        expect.objectContaining({ status: OrderStatus.CANCELLED }),
+      ]);
+    });
+
+    it('keeps the order PENDING when its event cannot be stored', async () => {
+      const expired = orders.seed({ createdAt: minutes(-10) });
+      outbox.failNextPublish();
+
+      await expect(service.cancelExpired(CUTOFF, 100)).rejects.toThrow('outbox insert failed');
+      expect(expired).toMatchObject({ status: OrderStatus.PENDING, cancelReason: null });
+      expect(cancelledEvents()).toEqual([]);
+    });
+
+    it('returns 0 and stores nothing when no order has expired', async () => {
+      expect(await service.cancelExpired(CUTOFF, 100)).toBe(0);
+      expect(outbox.stored).toEqual([]);
     });
   });
 });

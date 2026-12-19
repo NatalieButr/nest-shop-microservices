@@ -6,6 +6,7 @@ import { MakeOrderItemOrderRequired1796730985020 } from './migrations/1796730985
 import { AddProductCategoryAndDescription1796840671574 } from './migrations/1796840671574-AddProductCategoryAndDescription';
 import { ReplaceCatalog1796840700000 } from './migrations/1796840700000-ReplaceCatalog';
 import { OrderOutboxBySeq1797627247466 } from './migrations/1797627247466-OrderOutboxBySeq';
+import { IndexPendingOrders1797707117876 } from './migrations/1797707117876-IndexPendingOrders';
 
 /** Add new entities and every new migration class here (see CLAUDE.md, "Migrations"). */
 export const ORDERS_DATABASE: ServiceDatabase = {
@@ -18,5 +19,6 @@ export const ORDERS_DATABASE: ServiceDatabase = {
     AddProductCategoryAndDescription1796840671574,
     ReplaceCatalog1796840700000,
     OrderOutboxBySeq1797627247466,
+    IndexPendingOrders1797707117876,
   ],
 };

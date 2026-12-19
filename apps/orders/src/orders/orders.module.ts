@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { ProductsModule } from '../products/products.module';
 import { Order, OrderItemEntity } from './order.entity';
 import { OrderPaymentsController } from './order-payments.controller';
+import { OrderTimeoutJob } from './order-timeout.job';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
 
@@ -15,6 +16,6 @@ import { OrdersService } from './orders.service';
     OutboxModule,
   ],
   controllers: [OrdersController, OrderPaymentsController],
-  providers: [OrdersService],
+  providers: [OrdersService, OrderTimeoutJob],
 })
 export class OrdersModule {}

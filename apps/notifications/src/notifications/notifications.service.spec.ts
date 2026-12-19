@@ -1,7 +1,9 @@
 import {
   IdempotencyService,
+  OrderCancelledEvent,
   OrderCreatedEvent,
   PaymentFailedEvent,
+  PaymentRefundedEvent,
   PaymentSucceededEvent,
   UserRegisteredEvent,
 } from '@app/common';
@@ -9,8 +11,10 @@ import { Repository } from 'typeorm';
 import { UserContact } from '../contacts/user-contact.entity';
 import { MailerService } from '../mail/mailer.service';
 import {
+  orderCancelledEmail,
   orderCreatedEmail,
   paymentFailedEmail,
+  paymentRefundedEmail,
   paymentSucceededEmail,
   welcomeEmail,
 } from '../mail/templates';
@@ -24,6 +28,23 @@ const NOW = '2026-12-07T10:00:00.000Z';
 const userRegistered = (userId = ALICE, email = 'alice@example.com'): UserRegisteredEvent => ({
   userId,
   email,
+  occurredAt: NOW,
+});
+
+const orderCancelled = (userId = ALICE): OrderCancelledEvent => ({
+  orderId: ORDER_ID,
+  userId,
+  totalAmount: 9900,
+  reason: 'Payment timed out',
+  occurredAt: NOW,
+});
+
+const paymentRefunded = (userId = ALICE): PaymentRefundedEvent => ({
+  paymentId: 'd4d4d4d4-0000-4000-8000-000000000004',
+  orderId: ORDER_ID,
+  userId,
+  amount: 9900,
+  reason: 'Payment timed out',
   occurredAt: NOW,
 });
 
@@ -178,6 +199,35 @@ describe('NotificationsService', () => {
         'alice@example.com',
         paymentFailedEmail(paymentFailed()),
       );
+    });
+
+    it('order.cancelled (saga timeout) → "order cancelled" email with the reason', async () => {
+      await service.onOrderCancelled(orderCancelled(), 'evt-cancelled');
+
+      expect(mailer.send).toHaveBeenCalledWith(
+        'alice@example.com',
+        orderCancelledEmail(orderCancelled()),
+      );
+      expect(orderCancelledEmail(orderCancelled()).text).toContain('Payment timed out');
+    });
+
+    it('payment.refunded → "refund" email with the amount', async () => {
+      await service.onPaymentRefunded(paymentRefunded(), 'evt-refunded');
+
+      expect(mailer.send).toHaveBeenCalledWith(
+        'alice@example.com',
+        paymentRefundedEmail(paymentRefunded()),
+      );
+      expect(paymentRefundedEmail(paymentRefunded()).text).toContain('99.00');
+    });
+
+    it('sends one email per cancel and per refund, even when they are delivered twice', async () => {
+      await service.onOrderCancelled(orderCancelled(), 'evt-cancelled');
+      await service.onOrderCancelled(orderCancelled(), 'evt-cancelled');
+      await service.onPaymentRefunded(paymentRefunded(), 'evt-refunded');
+      await service.onPaymentRefunded(paymentRefunded(), 'evt-refunded');
+
+      expect(mailer.send).toHaveBeenCalledTimes(2);
     });
 
     it('lets mailer errors propagate, so the message can be retried later', async () => {

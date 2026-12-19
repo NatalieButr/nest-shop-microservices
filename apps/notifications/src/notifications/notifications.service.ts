@@ -1,7 +1,9 @@
 import {
   IdempotencyService,
+  OrderCancelledEvent,
   OrderCreatedEvent,
   PaymentFailedEvent,
+  PaymentRefundedEvent,
   PaymentSucceededEvent,
   UserRegisteredEvent,
 } from '@app/common';
@@ -12,8 +14,10 @@ import { UserContact } from '../contacts/user-contact.entity';
 import { MailerService } from '../mail/mailer.service';
 import {
   EmailMessage,
+  orderCancelledEmail,
   orderCreatedEmail,
   paymentFailedEmail,
+  paymentRefundedEmail,
   paymentSucceededEmail,
   welcomeEmail,
 } from '../mail/templates';
@@ -66,6 +70,18 @@ export class NotificationsService {
   async onPaymentFailed(event: PaymentFailedEvent, eventId: string): Promise<void> {
     await this.idempotency.runOnce(eventId, () =>
       this.notify(event.userId, paymentFailedEmail(event)),
+    );
+  }
+
+  async onOrderCancelled(event: OrderCancelledEvent, eventId: string): Promise<void> {
+    await this.idempotency.runOnce(eventId, () =>
+      this.notify(event.userId, orderCancelledEmail(event)),
+    );
+  }
+
+  async onPaymentRefunded(event: PaymentRefundedEvent, eventId: string): Promise<void> {
+    await this.idempotency.runOnce(eventId, () =>
+      this.notify(event.userId, paymentRefundedEmail(event)),
     );
   }
 }

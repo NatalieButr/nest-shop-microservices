@@ -1,8 +1,10 @@
 import {
   EventId,
   EVENTS,
+  OrderCancelledEvent,
   OrderCreatedEvent,
   PaymentFailedEvent,
+  PaymentRefundedEvent,
   PaymentSucceededEvent,
   UserRegisteredEvent,
 } from '@app/common';
@@ -35,5 +37,21 @@ export class NotificationsEventsController {
   @EventPattern(EVENTS.PAYMENT_FAILED)
   onPaymentFailed(@Payload() event: PaymentFailedEvent, @EventId() eventId: string): Promise<void> {
     return this.notifications.onPaymentFailed(event, eventId);
+  }
+
+  @EventPattern(EVENTS.ORDER_CANCELLED)
+  onOrderCancelled(
+    @Payload() event: OrderCancelledEvent,
+    @EventId() eventId: string,
+  ): Promise<void> {
+    return this.notifications.onOrderCancelled(event, eventId);
+  }
+
+  @EventPattern(EVENTS.PAYMENT_REFUNDED)
+  onPaymentRefunded(
+    @Payload() event: PaymentRefundedEvent,
+    @EventId() eventId: string,
+  ): Promise<void> {
+    return this.notifications.onPaymentRefunded(event, eventId);
   }
 }

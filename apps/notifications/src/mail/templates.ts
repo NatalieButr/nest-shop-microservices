@@ -1,6 +1,8 @@
 import {
+  OrderCancelledEvent,
   OrderCreatedEvent,
   PaymentFailedEvent,
+  PaymentRefundedEvent,
   PaymentSucceededEvent,
   UserRegisteredEvent,
 } from '@app/common';
@@ -130,6 +132,63 @@ export function paymentFailedEmail(event: PaymentFailedEvent): EmailMessage {
         paragraph(
           'You have not been charged. You can place the order again with a different payment method.',
         ),
+    }),
+  };
+}
+
+export function orderCancelledEmail(event: OrderCancelledEvent): EmailMessage {
+  const id = shortId(event.orderId);
+  const title = 'Your order was cancelled';
+  return {
+    subject: `Order #${id} was cancelled`,
+    text: [
+      `Order #${id} was cancelled: ${event.reason}.`,
+      'If your payment went through in the meantime, it will be refunded in full and we will email you.',
+      '',
+      'You can place the order again at any time.',
+    ].join('\n'),
+    html: layout({
+      title,
+      preheader: `Order #${id} was cancelled: ${event.reason}.`,
+      status: badge('Cancelled', 'danger'),
+      body:
+        paragraph(
+          `We did not receive the payment for order <b>#${id}</b> in time, so the order was cancelled.`,
+        ) +
+        note(`<b>Reason:</b> ${escapeHtml(event.reason)}`, 'danger') +
+        paragraph(
+          'If your payment went through in the meantime, it will be refunded in full and we will email you. You can place the order again at any time.',
+        ),
+    }),
+  };
+}
+
+export function paymentRefundedEmail(event: PaymentRefundedEvent): EmailMessage {
+  const id = shortId(event.orderId);
+  const amount = formatMoney(event.amount);
+  const title = 'Your payment was refunded';
+  return {
+    subject: `Refund for order #${id}`,
+    text: [
+      `We refunded ${amount} for the cancelled order #${id}.`,
+      `Reason: ${event.reason}.`,
+      `Payment reference: ${shortId(event.paymentId)}`,
+      '',
+      'The money usually reaches your account within a few business days.',
+    ].join('\n'),
+    html: layout({
+      title,
+      preheader: `${amount} refunded for order #${id}.`,
+      status: badge('Refunded', 'success'),
+      body:
+        paragraph(`Order <b>#${id}</b> was cancelled, so we returned your payment in full.`) +
+        summary([
+          ['Order', `#${id}`],
+          ['Amount refunded', amount],
+          ['Payment reference', escapeHtml(shortId(event.paymentId))],
+        ]) +
+        note(`<b>Reason:</b> ${escapeHtml(event.reason)}`, 'danger') +
+        paragraph('The money usually reaches your account within a few business days.'),
     }),
   };
 }

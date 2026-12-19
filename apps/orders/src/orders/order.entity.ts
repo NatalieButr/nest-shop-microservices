@@ -12,6 +12,8 @@ import {
 } from 'typeorm';
 
 @Entity('orders')
+// Saga timeout looks up old PENDING orders; paid and cancelled ones are most of the table.
+@Index('idx_orders_pending_created_at', ['createdAt'], { where: `status = 'PENDING'` })
 export class Order {
   @PrimaryGeneratedColumn('uuid')
   id: string;
