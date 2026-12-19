@@ -33,7 +33,7 @@ jobs:
       - name: OpenAPI contract is up to date
         run: npm run openapi:export && git diff --exit-code apps/api-gateway/openapi.json
         env:
-          JWT_SECRET: openapi-export-only
+          JWT_SECRET: openapi-export-only-not-a-real-secret # validated: at least 32 characters
 
   web:
     name: Web (lint, unit tests, build)
