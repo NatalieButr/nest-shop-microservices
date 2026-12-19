@@ -97,22 +97,75 @@ describe('PaymentsService: claim and refund (PostgreSQL)', () => {
     expect(await eventNames()).toEqual([]);
   });
 
-  it('retries the refund while the charge is in progress, then refunds it', async () => {
-    let cancelDuringCharge: Promise<unknown> = Promise.resolve();
+  it('cancel during the charge: recorded, then refunded as soon as the charge succeeds (no retry)', async () => {
+    let cancelDuringCharge: Promise<void> = Promise.resolve();
     const charge = gateway.charge.bind(gateway);
     jest.spyOn(gateway, 'charge').mockImplementationOnce(async (...args) => {
-      cancelDuringCharge = service.refundCancelledOrder(cancelled()).then(
-        () => 'refunded',
-        (error: Error) => error.message,
-      );
+      cancelDuringCharge = service.refundCancelledOrder(cancelled());
       return charge(...args);
     });
 
     await service.processOrder(created());
-    expect(await cancelDuringCharge).toMatch(/in progress/);
+    await expect(cancelDuringCharge).resolves.toBeUndefined();
 
-    await service.refundCancelledOrder(cancelled()); // the retry
-    expect((await payment()).status).toBe(PaymentStatus.REFUNDED);
+    expect(await payment()).toMatchObject({
+      status: PaymentStatus.REFUNDED,
+      cancelReason: 'Payment timed out',
+    });
+    expect(await eventNames()).toEqual([EVENTS.PAYMENT_SUCCEEDED, EVENTS.PAYMENT_REFUNDED]);
+  });
+
+  describe('reconcile', () => {
+    const backdate = (minutes: number) =>
+      db.dataSource.query(
+        `UPDATE payments SET created_at = now() - make_interval(mins => $2) WHERE order_id = $1`,
+        [orderId, minutes],
+      );
+    const twoMinutesAgo = () => new Date(Date.now() - 2 * 60 * 1000);
+
+    it('settles a charge left PROCESSING by a crash, with the same idempotency key', async () => {
+      await db.dataSource.getRepository(Payment).insert({
+        orderId,
+        userId: USER,
+        amount: 3900,
+        status: PaymentStatus.PROCESSING,
+      });
+      await backdate(5);
+      const charge = jest.spyOn(gateway, 'charge');
+
+      await service.reconcile(twoMinutesAgo(), 50);
+
+      expect(charge).toHaveBeenCalledWith(USER, 3900, orderId);
+      expect((await payment()).status).toBe(PaymentStatus.SUCCEEDED);
+      expect(await eventNames()).toEqual([EVENTS.PAYMENT_SUCCEEDED]);
+    });
+
+    it('refunds a cancelled order whose refund failed after the charge', async () => {
+      jest.spyOn(gateway, 'refund').mockRejectedValueOnce(new Error('provider timeout'));
+      const charge = gateway.charge.bind(gateway);
+      jest.spyOn(gateway, 'charge').mockImplementationOnce(async (...args) => {
+        await service.refundCancelledOrder(cancelled());
+        return charge(...args);
+      });
+      await service.processOrder(created());
+      expect((await payment()).status).toBe(PaymentStatus.SUCCEEDED);
+
+      await service.reconcile(twoMinutesAgo(), 50);
+
+      expect((await payment()).status).toBe(PaymentStatus.REFUNDED);
+      expect(await eventNames()).toEqual([EVENTS.PAYMENT_SUCCEEDED, EVENTS.PAYMENT_REFUNDED]);
+    });
+
+    it('leaves a fresh PROCESSING payment and finished payments alone', async () => {
+      await service.processOrder(created()); // SUCCEEDED, no cancel
+      const charge = jest.spyOn(gateway, 'charge');
+      const refund = jest.spyOn(gateway, 'refund');
+
+      await service.reconcile(twoMinutesAgo(), 50);
+
+      expect(charge).not.toHaveBeenCalled();
+      expect(refund).not.toHaveBeenCalled();
+    });
   });
 
   it('two consumers with the same order.created: the provider charges once, one event', async () => {

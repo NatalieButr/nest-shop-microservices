@@ -1,4 +1,4 @@
-import { HealthModule, postgresOptions, validateEnv } from '@app/common';
+import { HealthModule, postgresOptions, QUEUES, validateEnv } from '@app/common';
 import { Module } from '@nestjs/common';
 import { ConfigModule, ConfigService } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
@@ -9,7 +9,7 @@ import { NotificationsEnv } from './config/notifications.env';
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true, validate: validateEnv(NotificationsEnv) }),
-    HealthModule.forService('notifications'),
+    HealthModule.forService('notifications', { consumerQueue: QUEUES.NOTIFICATIONS }),
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService) =>

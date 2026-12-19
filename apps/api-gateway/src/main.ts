@@ -14,7 +14,7 @@ async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
   configureApp(app);
-  app.enableShutdownHooks(); // корректно закрываем соединения при остановке контейнера
+  app.enableShutdownHooks(); // close connections cleanly when the container stops
 
   const openApi = buildOpenApiDocument(app);
   const flagIndex = process.argv.indexOf(OPENAPI_FLAG);

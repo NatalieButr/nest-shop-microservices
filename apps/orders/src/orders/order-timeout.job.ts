@@ -1,14 +1,7 @@
+import { readPositiveInt } from '@app/common';
 import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { OrdersService } from './orders.service';
-
-function positiveInt(config: ConfigService, key: string, fallback: number): number {
-  const value = Number(config.get(key, fallback));
-  if (!Number.isInteger(value) || value < 1) {
-    throw new Error(`${key} must be a positive integer, got "${value}"`);
-  }
-  return value;
-}
 
 /**
  * Saga timeout: every ORDER_TIMEOUT_CHECK_MS cancels orders that stayed PENDING longer than
@@ -28,9 +21,9 @@ export class OrderTimeoutJob implements OnApplicationBootstrap, OnApplicationShu
     private readonly orders: OrdersService,
     config: ConfigService,
   ) {
-    this.timeoutMs = positiveInt(config, 'ORDER_PAYMENT_TIMEOUT_MS', 5 * 60 * 1000);
-    this.intervalMs = positiveInt(config, 'ORDER_TIMEOUT_CHECK_MS', 60 * 1000);
-    this.batchSize = positiveInt(config, 'ORDER_TIMEOUT_BATCH_SIZE', 100);
+    this.timeoutMs = readPositiveInt(config, 'ORDER_PAYMENT_TIMEOUT_MS', 5 * 60 * 1000);
+    this.intervalMs = readPositiveInt(config, 'ORDER_TIMEOUT_CHECK_MS', 60 * 1000);
+    this.batchSize = readPositiveInt(config, 'ORDER_TIMEOUT_BATCH_SIZE', 100);
   }
 
   onApplicationBootstrap() {

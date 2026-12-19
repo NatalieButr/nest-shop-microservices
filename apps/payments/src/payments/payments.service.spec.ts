@@ -9,7 +9,7 @@ import {
 } from '@app/common';
 import { FakeOutbox } from '@app/common/testing/fake-outbox';
 import { randomUUID } from 'crypto';
-import { Repository } from 'typeorm';
+import { FindOperator, Repository } from 'typeorm';
 import { ChargeResult, PaymentGateway, RefundResult } from './payment-gateway';
 import { Payment, PaymentStatus } from './payment.entity';
 import { PaymentsService } from './payments.service';
@@ -60,21 +60,27 @@ class InMemoryPayments {
       transactionId: null,
       failureReason: null,
       refundId: null,
+      cancelReason: null,
       createdAt: new Date(),
       ...data,
     } as Payment);
     return { identifiers: [], generatedMaps: [], raw: [] };
   });
 
-  update = jest.fn(async (where: Partial<Payment>, changes: Partial<Payment>) => {
+  update = jest.fn(async (where: Where, changes: Partial<Payment>) => {
     const rows = this.rows.filter((row) => matches(row, where));
     rows.forEach((row) => Object.assign(row, changes));
     return { affected: rows.length, raw: [], generatedMaps: [] };
   });
 
-  findOneBy = jest.fn(
-    async (where: Partial<Payment>) => this.rows.find((row) => matches(row, where)) ?? null,
+  find = jest.fn(async (options: { where: Where; take?: number } = { where: {} }) =>
+    this.rows
+      .filter((row) => matches(row, options.where))
+      .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+      .slice(0, options.take),
   );
+
+  findOneBy = jest.fn(async (where: Where) => this.rows.find((row) => matches(row, where)) ?? null);
   findOne = jest.fn(async (options: { where: Partial<Payment> }) => this.findOneBy(options.where));
   existsBy = jest.fn(async (where: Partial<Payment>) =>
     this.rows.some((row) => matches(row, where)),
@@ -90,6 +96,7 @@ class InMemoryPayments {
       transactionId: 'mock_tx_first',
       failureReason: null,
       refundId: null,
+      cancelReason: null,
       createdAt: new Date(),
       ...overrides,
     };
@@ -98,8 +105,16 @@ class InMemoryPayments {
   }
 }
 
-function matches(row: Payment, where: Partial<Payment>): boolean {
-  return Object.entries(where).every(([key, value]) => row[key as keyof Payment] === value);
+type Where = { [K in keyof Payment]?: Payment[K] | FindOperator<unknown> };
+
+function matches(row: Payment, where: Where): boolean {
+  return Object.entries(where).every(([key, expected]) => {
+    const actual = row[key as keyof Payment];
+    if (!(expected instanceof FindOperator)) return actual === expected;
+    if (expected.type === 'lessThan') return (actual as Date) < (expected.value as Date);
+    if (expected.type === 'not' && expected.child?.type === 'isNull') return actual != null;
+    throw new Error(`InMemoryPayments: unsupported operator ${expected.type}`);
+  });
 }
 
 describe('PaymentsService', () => {
@@ -434,11 +449,95 @@ describe('PaymentsService', () => {
       expect(outbox.stored).toEqual([]);
     });
 
-    it('fails while the charge is still PROCESSING, so order.cancelled is retried after it', async () => {
-      payments.seed({ status: PaymentStatus.PROCESSING, transactionId: null });
+    describe('cancelled while the charge is still PROCESSING', () => {
+      it('records the cancel on the payment and returns: no waiting, no retries', async () => {
+        payments.seed({ status: PaymentStatus.PROCESSING, transactionId: null });
 
-      await expect(service.refundCancelledOrder(ORDER_CANCELLED)).rejects.toThrow(/in progress/);
-      expect(gateway.refund).not.toHaveBeenCalled();
+        await expect(service.refundCancelledOrder(ORDER_CANCELLED)).resolves.toBeUndefined();
+
+        expect(payments.rows[0]).toMatchObject({
+          status: PaymentStatus.PROCESSING,
+          cancelReason: 'Payment timed out',
+        });
+        expect(gateway.refund).not.toHaveBeenCalled();
+      });
+
+      it('refunds right after the charge succeeds', async () => {
+        gateway.charge.mockImplementationOnce(async () => {
+          await service.refundCancelledOrder(ORDER_CANCELLED); // arrives mid-charge
+          return { success: true, transactionId: 'mock_tx_1' };
+        });
+
+        await service.processOrder(ORDER_CREATED);
+
+        expect(gateway.refund).toHaveBeenCalledWith(
+          'mock_tx_1',
+          9900,
+          `refund-${ORDER_CREATED.orderId}`,
+        );
+        expect(payments.rows[0]).toMatchObject({ status: PaymentStatus.REFUNDED });
+        expect(outbox.stored.map((stored) => stored.event)).toEqual([
+          EVENTS.PAYMENT_SUCCEEDED,
+          EVENTS.PAYMENT_REFUNDED,
+        ]);
+      });
+
+      it('does not refund when the charge is declined', async () => {
+        gateway.charge.mockImplementationOnce(async () => {
+          await service.refundCancelledOrder(ORDER_CANCELLED);
+          return { success: false, reason: 'Card declined' };
+        });
+
+        await service.processOrder(ORDER_CREATED);
+
+        expect(gateway.refund).not.toHaveBeenCalled();
+        expect(payments.rows[0].status).toBe(PaymentStatus.FAILED);
+      });
+
+      it('leaves a failed refund to the reconciler instead of failing order.created', async () => {
+        gateway.refund.mockRejectedValueOnce(new Error('provider timeout'));
+        gateway.charge.mockImplementationOnce(async () => {
+          await service.refundCancelledOrder(ORDER_CANCELLED);
+          return { success: true, transactionId: 'mock_tx_1' };
+        });
+
+        await expect(service.processOrder(ORDER_CREATED)).resolves.toBeUndefined();
+        expect(payments.rows[0]).toMatchObject({
+          status: PaymentStatus.SUCCEEDED,
+          cancelReason: 'Payment timed out',
+        });
+
+        await service.reconcile(new Date(), 10);
+        expect(payments.rows[0].status).toBe(PaymentStatus.REFUNDED);
+      });
+
+      it('refunds itself when the charge was settled between its read and its update', async () => {
+        const payment = payments.seed({ status: PaymentStatus.PROCESSING, transactionId: null });
+        payments.update.mockImplementationOnce(async () => {
+          Object.assign(payment, { status: PaymentStatus.SUCCEEDED, transactionId: 'mock_tx_1' });
+          return { affected: 0, raw: [], generatedMaps: [] };
+        });
+
+        await service.refundCancelledOrder(ORDER_CANCELLED);
+
+        expect(gateway.refund).toHaveBeenCalledTimes(1);
+        expect(payment.status).toBe(PaymentStatus.REFUNDED);
+      });
+
+      it('handles the payment order.created claimed while the cancel was being recorded', async () => {
+        payments.insert.mockImplementationOnce(async () => {
+          payments.seed({ status: PaymentStatus.PROCESSING, transactionId: null });
+          throw Object.assign(new Error('duplicate key'), { code: '23505' });
+        });
+
+        await service.refundCancelledOrder(ORDER_CANCELLED);
+
+        expect(payments.rows).toHaveLength(1);
+        expect(payments.rows[0]).toMatchObject({
+          status: PaymentStatus.PROCESSING,
+          cancelReason: 'Payment timed out',
+        });
+      });
     });
 
     it('stores no second event when another consumer refunded the payment meanwhile', async () => {
@@ -451,6 +550,120 @@ describe('PaymentsService', () => {
       await service.refundCancelledOrder(ORDER_CANCELLED);
 
       expect(outbox.stored).toEqual([]);
+    });
+  });
+
+  describe('reconcile (PaymentReconcileJob)', () => {
+    const STALE_BEFORE = new Date('2026-12-19T12:00:00.000Z');
+    const minutesBefore = (minutes: number) => new Date(STALE_BEFORE.getTime() - minutes * 60_000);
+
+    it('settles a PROCESSING payment older than the cutoff, charging with the same key', async () => {
+      payments.seed({
+        status: PaymentStatus.PROCESSING,
+        transactionId: null,
+        createdAt: minutesBefore(5),
+      });
+
+      const result = await service.reconcile(STALE_BEFORE, 10);
+
+      expect(gateway.charge).toHaveBeenCalledWith(
+        ORDER_CREATED.userId,
+        9900,
+        ORDER_CREATED.orderId,
+      );
+      expect(payments.rows[0].status).toBe(PaymentStatus.SUCCEEDED);
+      expect(outbox.storedEvents(EVENTS.PAYMENT_SUCCEEDED)).toHaveLength(1);
+      expect(result).toEqual({ settled: 1, refunded: 0, failed: 0 });
+    });
+
+    it('leaves a younger PROCESSING payment alone: its charge is probably still running', async () => {
+      payments.seed({
+        status: PaymentStatus.PROCESSING,
+        transactionId: null,
+        createdAt: STALE_BEFORE,
+      });
+
+      await service.reconcile(STALE_BEFORE, 10);
+
+      expect(gateway.charge).not.toHaveBeenCalled();
+    });
+
+    it('settles a stuck charge of a cancelled order and refunds it', async () => {
+      payments.seed({
+        status: PaymentStatus.PROCESSING,
+        transactionId: null,
+        cancelReason: 'Payment timed out',
+        createdAt: minutesBefore(5),
+      });
+
+      await service.reconcile(STALE_BEFORE, 10);
+
+      expect(payments.rows[0].status).toBe(PaymentStatus.REFUNDED);
+    });
+
+    it('refunds a succeeded payment that still owes a refund', async () => {
+      payments.seed({ status: PaymentStatus.SUCCEEDED, cancelReason: 'Payment timed out' });
+
+      const result = await service.reconcile(STALE_BEFORE, 10);
+
+      expect(gateway.refund).toHaveBeenCalledWith(
+        'mock_tx_first',
+        9900,
+        `refund-${ORDER_CREATED.orderId}`,
+      );
+      expect(payments.rows[0].status).toBe(PaymentStatus.REFUNDED);
+      expect(result.refunded).toBe(1);
+    });
+
+    it('does not touch settled payments without a recorded cancel', async () => {
+      payments.seed({ status: PaymentStatus.SUCCEEDED });
+
+      await service.reconcile(STALE_BEFORE, 10);
+
+      expect(gateway.charge).not.toHaveBeenCalled();
+      expect(gateway.refund).not.toHaveBeenCalled();
+    });
+
+    it('goes on after a failure and counts it', async () => {
+      payments.seed({
+        orderId: 'c3c3c3c3-0000-4000-8000-0000000000a1',
+        status: PaymentStatus.PROCESSING,
+        transactionId: null,
+        createdAt: minutesBefore(9),
+      });
+      payments.seed({
+        orderId: 'c3c3c3c3-0000-4000-8000-0000000000a2',
+        status: PaymentStatus.PROCESSING,
+        transactionId: null,
+        createdAt: minutesBefore(8),
+      });
+      gateway.charge.mockRejectedValueOnce(new Error('provider timeout'));
+
+      const result = await service.reconcile(STALE_BEFORE, 10);
+
+      expect(result).toEqual({ settled: 1, refunded: 0, failed: 1 });
+      expect(payments.rows.map((row) => row.status)).toEqual([
+        PaymentStatus.PROCESSING,
+        PaymentStatus.SUCCEEDED,
+      ]);
+    });
+
+    it('takes at most `limit` payments of each kind, oldest first', async () => {
+      for (const minutes of [3, 9, 6]) {
+        payments.seed({
+          orderId: `c3c3c3c3-0000-4000-8000-00000000000${minutes}`,
+          status: PaymentStatus.PROCESSING,
+          transactionId: null,
+          createdAt: minutesBefore(minutes),
+        });
+      }
+
+      await service.reconcile(STALE_BEFORE, 2);
+
+      expect(gateway.charge.mock.calls.map(([, , key]) => key)).toEqual([
+        'c3c3c3c3-0000-4000-8000-000000000009',
+        'c3c3c3c3-0000-4000-8000-000000000006',
+      ]);
     });
   });
 });

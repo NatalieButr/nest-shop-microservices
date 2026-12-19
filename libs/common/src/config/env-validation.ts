@@ -102,6 +102,9 @@ export class MessagingEnv extends BaseEnv {
 
   @EnvPositiveInt()
   EVENT_RETRY_DELAY_MS?: number;
+
+  @EnvPositiveInt()
+  DLQ_CHECK_MS?: number;
 }
 
 /** Services with their own PostgreSQL database (all of them also use RabbitMQ). */

@@ -14,6 +14,11 @@ export enum PaymentStatus {
 }
 
 @Entity('payments')
+// PaymentReconcileJob: charges that never finished, and refunds that are still owed.
+@Index('idx_payments_processing_created_at', ['createdAt'], { where: `status = 'PROCESSING'` })
+@Index('idx_payments_refund_owed', ['createdAt'], {
+  where: `status = 'SUCCEEDED' AND cancel_reason IS NOT NULL`,
+})
 export class Payment {
   @PrimaryGeneratedColumn('uuid')
   id: string;
@@ -40,6 +45,10 @@ export class Payment {
 
   @Column({ name: 'refund_id', type: 'varchar', nullable: true })
   refundId: string | null;
+
+  /** order.cancelled arrived while the charge was PROCESSING: refund it once it succeeds. */
+  @Column({ name: 'cancel_reason', type: 'varchar', nullable: true })
+  cancelReason: string | null;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

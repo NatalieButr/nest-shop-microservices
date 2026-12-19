@@ -48,10 +48,11 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-shop}
       POSTGRES_DB: postgres
     ports:
-      - '${POSTGRES_PORT:-5432}:5432'
+      # Loopback only: the database must not be reachable from the local network.
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      # Скрипты из этой папки выполняются один раз — при первом создании volume
+      # Runs once, when the volume is created
       - ./docker/postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
     healthcheck:
       test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-shop}']
@@ -64,13 +65,13 @@ services:
     container_name: shop-rabbitmq
     restart: unless-stopped
     environment:
-      # Пользователь guest по умолчанию пускает только с localhost внутри контейнера,
-      # поэтому заводим своего
+      # The default guest user may only connect from inside the container, so create our own
       RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-shop}
       RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-shop}
     ports:
-      - '5672:5672' # AMQP — сюда подключаются сервисы
-      - '15672:15672' # веб-админка: http://localhost:15672
+      # Loopback only: anyone who can reach the broker can publish a fake payment.succeeded.
+      - '127.0.0.1:5672:5672' # AMQP, for services started with npm run start:*
+      - '127.0.0.1:15672:15672' # management UI: http://localhost:15672
     volumes:
       - rabbitmq_data:/var/lib/rabbitmq
     healthcheck:

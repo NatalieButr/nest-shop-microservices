@@ -1,4 +1,4 @@
-import { EventPublisher, HealthModule } from '@app/common';
+import { EventPublisher, HealthModule, QUEUES } from '@app/common';
 import { INestApplication } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
@@ -14,7 +14,10 @@ describe('HealthModule (HTTP, PostgreSQL)', () => {
   let db: TestDatabase;
   let app: INestApplication;
   let baseUrl: string;
-  const publisher = { isConnected: jest.fn(() => true) };
+  const publisher = {
+    isConnected: jest.fn(() => true),
+    messageCount: jest.fn().mockResolvedValue(0),
+  };
 
   const get = async (path: string) => {
     const response = await fetch(`${baseUrl}${path}`);
@@ -27,7 +30,7 @@ describe('HealthModule (HTTP, PostgreSQL)', () => {
       imports: [
         ConfigModule.forRoot({ ignoreEnvFile: true, isGlobal: true }),
         TypeOrmModule.forRoot({ ...db.dataSource.options, migrationsRun: false }),
-        HealthModule.forService('orders'),
+        HealthModule.forService('orders', { consumerQueue: QUEUES.ORDERS }),
       ],
     })
       .overrideProvider(EventPublisher)
@@ -53,6 +56,17 @@ describe('HealthModule (HTTP, PostgreSQL)', () => {
     expect(body).toMatchObject({
       status: 'ok',
       info: { database: { status: 'up' }, rabbitmq: { status: 'up' } },
+    });
+  });
+
+  it('GET /health/ready: reports the DLQ size without failing readiness', async () => {
+    publisher.messageCount.mockResolvedValueOnce(4);
+
+    const { status, body } = await get('/health/ready');
+
+    expect(status).toBe(200);
+    expect(body).toMatchObject({
+      info: { deadLetters: { status: 'up', queue: 'orders_queue.dlq', messages: 4 } },
     });
   });
 

@@ -58,6 +58,11 @@ export class EventPublisher implements OnModuleInit, OnModuleDestroy {
     return this.connection?.isConnected() ?? false;
   }
 
+  /** Messages waiting in a queue (e.g. a DLQ). The queue must exist: consumers declare theirs. */
+  async messageCount(queue: string): Promise<number> {
+    return (await this.channel.checkQueue(queue)).messageCount;
+  }
+
   async onModuleDestroy() {
     await this.channel?.close();
     await this.connection?.close();
