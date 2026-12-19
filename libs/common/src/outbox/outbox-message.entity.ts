@@ -1,11 +1,11 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryColumn } from 'typeorm';
+import { Column, CreateDateColumn, Entity, Generated, Index, PrimaryColumn } from 'typeorm';
 
 /**
  * An event waiting to be published. Written in the same transaction as the business change,
  * so "data saved but event lost" cannot happen. OutboxRelay publishes rows and sets publishedAt.
  */
 @Entity('outbox')
-@Index('idx_outbox_unpublished', ['createdAt'], { where: 'published_at IS NULL' })
+@Index('idx_outbox_unpublished', ['seq'], { where: 'published_at IS NULL' })
 export class OutboxMessage {
   /** Also the eventId (AMQP messageId): consumers dedupe on it, so a re-publish is harmless. */
   @PrimaryColumn('uuid')
@@ -18,6 +18,15 @@ export class OutboxMessage {
   // any, not unknown: TypeORM's insert() typing rejects Record<string, unknown>
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   payload: Record<string, any>;
+
+  /**
+   * Insert order, the relay publishes by it. created_at can't order events: it is the
+   * transaction start, so every event of one transaction has the same value.
+   * bigint comes back from pg as a string.
+   */
+  @Column({ type: 'bigint' })
+  @Generated('increment')
+  seq: string;
 
   @CreateDateColumn({ name: 'created_at', type: 'timestamptz' })
   createdAt: Date;

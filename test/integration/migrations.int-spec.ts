@@ -40,3 +40,37 @@ describe.each(SERVICES)('%s migrations', (_name, serviceDatabase) => {
     expect(await pendingSchemaChanges(db)).toEqual([]);
   });
 });
+
+describe('OrderOutboxBySeq migration', () => {
+  let db: TestDatabase;
+
+  beforeAll(async () => {
+    db = await createTestDatabase(USERS_DATABASE);
+  });
+
+  afterAll(() => db.drop());
+
+  it('numbers rows already in the outbox by created_at, and new rows after them', async () => {
+    await db.dataSource.undoLastMigration();
+    // Inserted newest first: the physical order is the opposite of created_at.
+    for (const [id, minutesAgo] of [
+      ['00000000-0000-4000-8000-000000000003', 1],
+      ['00000000-0000-4000-8000-000000000002', 2],
+      ['00000000-0000-4000-8000-000000000001', 3],
+    ] as const) {
+      await db.dataSource.query(
+        `INSERT INTO outbox (id, event_name, payload, created_at)
+         VALUES ($1, 'user.registered', '{}', now() - make_interval(mins => $2))`,
+        [id, minutesAgo],
+      );
+    }
+
+    await db.dataSource.runMigrations();
+    await db.dataSource.query(
+      `INSERT INTO outbox (id, event_name, payload) VALUES ('00000000-0000-4000-8000-000000000004', 'user.registered', '{}')`,
+    );
+
+    const rows = await db.dataSource.query<{ id: string }[]>(`SELECT id FROM outbox ORDER BY seq`);
+    expect(rows.map((row) => row.id.slice(-1))).toEqual(['1', '2', '3', '4']);
+  });
+});

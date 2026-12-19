@@ -7,7 +7,7 @@ import { OutboxMessage } from './outbox-message.entity';
 
 /**
  * Background publisher for the outbox table ("polling publisher").
- * - Picks unpublished rows oldest first with FOR UPDATE SKIP LOCKED, so several replicas
+ * - Picks unpublished rows in insert order (seq) with FOR UPDATE SKIP LOCKED, so several replicas
  *   can run the relay without publishing the same row at the same time.
  * - Marks a row published only after the broker confirmed it (confirm channel).
  * - Stops the batch on the first failure to keep the order of events; the row keeps attempts/lastError.
@@ -65,7 +65,7 @@ export class OutboxRelay implements OnApplicationBootstrap, OnApplicationShutdow
         .getRepository(OutboxMessage)
         .createQueryBuilder('outbox')
         .where('outbox.published_at IS NULL')
-        .orderBy('outbox.created_at', 'ASC')
+        .orderBy('outbox.seq', 'ASC')
         .limit(this.batchSize)
         .setLock('pessimistic_write')
         .setOnLocked('skip_locked')

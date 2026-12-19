@@ -1,4 +1,4 @@
-import { EventPublisher, OutboxMessage, OutboxRelay } from '@app/common';
+import { EventPublisher, OutboxMessage, OutboxRelay, OutboxService } from '@app/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import { IsNull, Repository } from 'typeorm';
@@ -60,6 +60,27 @@ describe('OutboxRelay (PostgreSQL)', () => {
 
     expect(publisher.published).toEqual(ids);
     expect(await outbox.countBy({ publishedAt: IsNull() })).toBe(0);
+  });
+
+  it('keeps the insert order of events written in one transaction (same created_at)', async () => {
+    const service = new OutboxService(db.dataSource, { kick: () => {} } as unknown as OutboxRelay);
+    await service.transaction(async (tx) => {
+      for (let n = 0; n < 5; n++) await tx.publish('user.registered', { n });
+    });
+    // Make the physical row order differ from the insert order, as later updates do:
+    // touching the column of the partial index forces new row versions.
+    const [first] = await outbox.query<{ id: string }[]>(
+      `SELECT id FROM outbox WHERE payload->>'n' = '0'`,
+    );
+    await outbox.update(first.id, { publishedAt: new Date() });
+    await outbox.update(first.id, { publishedAt: null });
+    const expected = await outbox.query<{ id: string }[]>(
+      `SELECT id FROM outbox ORDER BY payload->'n'`,
+    );
+
+    await relay().drain();
+
+    expect(publisher.published).toEqual(expected.map((row) => row.id));
   });
 
   it('stops at the first failure to keep the order, and records the attempt', async () => {
