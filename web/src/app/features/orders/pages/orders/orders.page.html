@@ -30,9 +30,23 @@
   }
   @default {
     <ul class="rows" role="list" aria-label="Orders">
-      @for (order of orders.value(); track order.id) {
+      @for (order of list(); track order.id) {
         <li><app-order-row [order]="order" /></li>
       }
     </ul>
+    @if (loadMoreFailed()) {
+      <p class="more-error" role="alert">Could not load more orders.</p>
+    }
+    @if (hasMore()) {
+      <button
+        appButton
+        kind="secondary"
+        class="more"
+        [loading]="loadingMore()"
+        (click)="loadMore()"
+      >
+        Show more
+      </button>
+    }
   }
 }

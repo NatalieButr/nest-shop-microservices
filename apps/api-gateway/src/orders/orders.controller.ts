@@ -1,5 +1,14 @@
-import { CreateOrderDto, JwtPayload, OrderView } from '@app/common';
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post, UseGuards } from '@nestjs/common';
+import { CreateOrderDto, JwtPayload, ListOrdersQuery, OrderPage, OrderView } from '@app/common';
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiBearerAuth,
@@ -39,10 +48,14 @@ export class OrdersController {
     return this.orders.create(user.sub, dto);
   }
 
-  /** The signed-in user's orders, newest first. */
+  /**
+   * The signed-in user's orders, newest first, one page at a time (20 by default).
+   * For the next page pass `nextCursor` as `cursor`.
+   */
   @Get()
-  findAll(@CurrentUser() user: JwtPayload): Promise<OrderView[]> {
-    return this.orders.findAll(user.sub);
+  @ApiBadRequestResponse({ type: ApiErrorResponse, description: 'Invalid limit or cursor' })
+  findAll(@CurrentUser() user: JwtPayload, @Query() query: ListOrdersQuery): Promise<OrderPage> {
+    return this.orders.findAll(user.sub, query);
   }
 
   /** One of the signed-in user's orders. */

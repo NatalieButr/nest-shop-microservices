@@ -1,5 +1,6 @@
 import { OrderStatus } from '@app/common';
 import {
+  Check,
   Column,
   CreateDateColumn,
   Entity,
@@ -14,12 +15,15 @@ import {
 @Entity('orders')
 // Saga timeout looks up old PENDING orders; paid and cancelled ones are most of the table.
 @Index('idx_orders_pending_created_at', ['createdAt'], { where: `status = 'PENDING'` })
+// GET /orders: a user's orders by (created_at, id), the keyset pagination order.
+@Index('idx_orders_user_created_at_id', ['userId', 'createdAt', 'id'])
+// Last line of defence for money: the DTO validates input, the database refuses nonsense from bugs.
+@Check('chk_orders_total_amount_positive', `"total_amount" > 0`)
 export class Order {
   @PrimaryGeneratedColumn('uuid')
   id: string;
 
   // No FK: users live in another service's database.
-  @Index()
   @Column('uuid', { name: 'user_id' })
   userId: string;
 
@@ -43,6 +47,8 @@ export class Order {
 }
 
 @Entity('order_items')
+@Check('chk_order_items_quantity_positive', `"quantity" > 0`)
+@Check('chk_order_items_unit_price_positive', `"unit_price" > 0`)
 export class OrderItemEntity {
   @PrimaryGeneratedColumn('uuid')
   id: string;

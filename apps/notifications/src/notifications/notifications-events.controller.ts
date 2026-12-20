@@ -3,9 +3,9 @@ import {
   EVENTS,
   OrderCancelledEvent,
   OrderCreatedEvent,
+  OrderPaidEvent,
   PaymentFailedEvent,
   PaymentRefundedEvent,
-  PaymentSucceededEvent,
   UserRegisteredEvent,
 } from '@app/common';
 import { Controller } from '@nestjs/common';
@@ -26,13 +26,17 @@ export class NotificationsEventsController {
     return this.notifications.onOrderCreated(event, eventId);
   }
 
-  @EventPattern(EVENTS.PAYMENT_SUCCEEDED)
-  onPaymentSucceeded(
-    @Payload() event: PaymentSucceededEvent,
-    @EventId() eventId: string,
-  ): Promise<void> {
-    return this.notifications.onPaymentSucceeded(event, eventId);
+  @EventPattern(EVENTS.ORDER_PAID)
+  onOrderPaid(@Payload() event: OrderPaidEvent, @EventId() eventId: string): Promise<void> {
+    return this.notifications.onOrderPaid(event, eventId);
   }
+
+  /**
+   * The queue is bound with '#', so payment.succeeded arrives too. The "paid" email waits for
+   * order.paid; an explicit no-op acks it (Nest would drop an unhandled event with a warning).
+   */
+  @EventPattern(EVENTS.PAYMENT_SUCCEEDED)
+  onPaymentSucceeded(): void {}
 
   @EventPattern(EVENTS.PAYMENT_FAILED)
   onPaymentFailed(@Payload() event: PaymentFailedEvent, @EventId() eventId: string): Promise<void> {

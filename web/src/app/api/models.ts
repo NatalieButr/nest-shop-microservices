@@ -4,6 +4,7 @@ export type { CreateOrderDto } from './models/create-order-dto';
 export type { CreateOrderItemDto } from './models/create-order-item-dto';
 export type { LoginDto } from './models/login-dto';
 export type { OrderItemView } from './models/order-item-view';
+export type { OrderPage } from './models/order-page';
 export { OrderStatus } from './models/order-status';
 export type { OrderView } from './models/order-view';
 export { ProductCategory } from './models/product-category';

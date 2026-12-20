@@ -79,3 +79,56 @@ describe('OrderOutboxBySeq migration', () => {
     expect(rows.map((row) => row.id.slice(-1))).toEqual(['1', '2', '3', '4']);
   });
 });
+
+describe('money CHECK constraints', () => {
+  let orders: TestDatabase;
+  let payments: TestDatabase;
+
+  beforeAll(async () => {
+    [orders, payments] = await Promise.all([
+      createTestDatabase(ORDERS_DATABASE),
+      createTestDatabase(PAYMENTS_DATABASE),
+    ]);
+  });
+
+  afterAll(() => Promise.all([orders.drop(), payments.drop()]));
+
+  const violation = (db: TestDatabase, sql: string) =>
+    db.dataSource.query(sql).then(
+      () => 'accepted',
+      (error: { driverError?: { code?: string; constraint?: string } }) =>
+        `${error.driverError?.code} ${error.driverError?.constraint}`,
+    );
+
+  it('refuses a zero or negative total, quantity, price and payment amount (23514)', async () => {
+    const user = '7d2c3b4e-1f0a-4e2b-9c1d-2a3b4c5d6e7f';
+
+    expect(
+      await violation(orders, `INSERT INTO orders (user_id, total_amount) VALUES ('${user}', 0)`),
+    ).toBe('23514 chk_orders_total_amount_positive');
+    const [{ id }] = await orders.dataSource.query<{ id: string }[]>(
+      `INSERT INTO orders (user_id, total_amount) VALUES ('${user}', 100) RETURNING id`,
+    );
+    expect(
+      await violation(
+        orders,
+        `INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES ('${id}', '${user}', 0, 100)`,
+      ),
+    ).toBe('23514 chk_order_items_quantity_positive');
+    expect(
+      await violation(
+        orders,
+        `INSERT INTO order_items (order_id, product_id, quantity, unit_price) VALUES ('${id}', '${user}', 1, -1)`,
+      ),
+    ).toBe('23514 chk_order_items_unit_price_positive');
+    expect(await violation(orders, `UPDATE products SET price = 0`)).toBe(
+      '23514 chk_products_price_positive',
+    );
+    expect(
+      await violation(
+        payments,
+        `INSERT INTO payments (order_id, user_id, amount, status) VALUES ('${id}', '${user}', 0, 'PROCESSING')`,
+      ),
+    ).toBe('23514 chk_payments_amount_positive');
+  });
+});

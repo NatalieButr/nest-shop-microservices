@@ -24,6 +24,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # Production dependencies only; high/critical fail the build (moderate ones are reported by Dependabot).
+      - name: No known high/critical vulnerabilities
+        run: npm audit --omit=dev --audit-level=high
       - run: npm run lint
       - run: npm run format:check
       - run: npx tsc --noEmit -p tsconfig.json
@@ -49,6 +52,8 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci
+      - name: No known high/critical vulnerabilities
+        run: npm audit --omit=dev --audit-level=high
       # The generated client must match the committed contract.
       - name: API client is up to date
         run: npm run api:generate && git diff --exit-code src/app/api

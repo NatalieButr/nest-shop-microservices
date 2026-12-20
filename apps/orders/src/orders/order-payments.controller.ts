@@ -10,7 +10,7 @@ export class OrderPaymentsController {
 
   @EventPattern(EVENTS.PAYMENT_SUCCEEDED)
   onPaymentSucceeded(@Payload() event: PaymentSucceededEvent): Promise<void> {
-    return this.ordersService.markPaid(event.orderId);
+    return this.ordersService.markPaid(event.orderId, event.paymentId);
   }
 
   @EventPattern(EVENTS.PAYMENT_FAILED)

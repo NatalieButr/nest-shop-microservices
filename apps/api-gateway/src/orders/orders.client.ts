@@ -1,4 +1,11 @@
-import { CreateOrderDto, OrderView, ProductView, USER_ID_HEADER } from '@app/common';
+import {
+  CreateOrderDto,
+  ListOrdersQuery,
+  OrderPage,
+  OrderView,
+  ProductView,
+  USER_ID_HEADER,
+} from '@app/common';
 import { HttpService } from '@nestjs/axios';
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
@@ -22,8 +29,12 @@ export class OrdersClient extends DownstreamClient {
     return this.request<OrderView>('POST', '/orders', { data: dto, headers: this.asUser(userId) });
   }
 
-  findAll(userId: string) {
-    return this.request<OrderView[]>('GET', '/orders', { headers: this.asUser(userId) });
+  findAll(userId: string, query: ListOrdersQuery) {
+    const params = new URLSearchParams();
+    if (query.limit) params.set('limit', String(query.limit));
+    if (query.cursor) params.set('cursor', query.cursor);
+    const search = params.size ? `?${params.toString()}` : '';
+    return this.request<OrderPage>('GET', `/orders${search}`, { headers: this.asUser(userId) });
   }
 
   findOne(userId: string, id: string) {

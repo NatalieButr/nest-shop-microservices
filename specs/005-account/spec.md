@@ -20,6 +20,7 @@ A customer sees all their orders and their statuses in one place.
 - **AC-1.3** Given I have no orders, then I see "No orders yet" and a link to the catalog.
 - **AC-1.4** While loading I see a placeholder; on error "Could not load orders" and "Try again".
 - **AC-1.5** Given I am signed out, `/orders` sends me to sign in and back (001, AC-4.1).
+- **AC-1.6** (added with API pagination) The list shows 20 orders; if there are more, "Show more" appends the next 20 below. If that fails, the loaded orders stay and "Could not load more orders" is shown; "Show more" tries again.
 
 ## States to design
 

@@ -2,6 +2,7 @@ import {
   EVENTS,
   OrderCancelledEvent,
   OrderCreatedEvent,
+  OrderPaidEvent,
   OrderStatus,
   OutboxService,
   ProductCategory,
@@ -254,44 +255,7 @@ describe('OrdersService', () => {
     });
   });
 
-  describe('findAllForUser', () => {
-    it("returns only the user's own orders", async () => {
-      await createFor(ALICE);
-      await createFor(BOB);
-      await createFor(ALICE);
-
-      const result = await service.findAllForUser(ALICE);
-
-      expect(result).toHaveLength(2);
-      expect(result.every((order) => order.userId === ALICE)).toBe(true);
-    });
-
-    // 005 AC-1.1. Without ORDER BY, Postgres returns rows in no defined order.
-    it('returns the newest orders first', async () => {
-      const middle = orders.seed({ createdAt: new Date('2026-12-16T10:00:00.000Z') });
-      const oldest = orders.seed({ createdAt: new Date('2026-12-15T10:00:00.000Z') });
-      const newest = orders.seed({ createdAt: new Date('2026-12-17T10:00:00.000Z') });
-
-      const result = await service.findAllForUser(ALICE);
-
-      expect(result.map((order) => order.id)).toEqual([newest.id, middle.id, oldest.id]);
-    });
-
-    // Two orders in the same microsecond: the id decides, so the order is the same on every request.
-    it('breaks ties on createdAt by id, so the order is stable', async () => {
-      const at = new Date('2026-12-17T10:00:00.000Z');
-      const low = orders.seed({ id: '10000000-0000-4000-8000-00000000000a', createdAt: at });
-      const high = orders.seed({ id: 'f0000000-0000-4000-8000-00000000000b', createdAt: at });
-
-      const result = await service.findAllForUser(ALICE);
-
-      expect(result.map((order) => order.id)).toEqual([high.id, low.id]);
-    });
-
-    it('returns an empty list when the user has no orders', async () => {
-      await expect(service.findAllForUser(ALICE)).resolves.toEqual([]);
-    });
-  });
+  // findAllForUser (keyset pagination in SQL): test/integration/orders-list.int-spec.ts
 
   describe('findOneForUser', () => {
     it('returns the order when it belongs to the user', async () => {
@@ -323,30 +287,51 @@ describe('OrdersService', () => {
   });
 
   describe('markPaid', () => {
-    it('moves a PENDING order to PAID', async () => {
-      const order = orders.seed({ status: OrderStatus.PENDING });
+    const PAYMENT = 'a1b2c3d4-0000-4000-8000-000000000001';
 
-      await service.markPaid(order.id);
+    it('moves a PENDING order to PAID and stores order.paid, matching the contract', async () => {
+      const order = orders.seed({ status: OrderStatus.PENDING, totalAmount: 3900 });
+
+      await service.markPaid(order.id, PAYMENT);
 
       expect(orders.rows[0].status).toBe(OrderStatus.PAID);
+      expect(outbox.storedEvents(EVENTS.ORDER_PAID)).toEqual([
+        {
+          orderId: order.id,
+          userId: ALICE,
+          totalAmount: 3900,
+          paymentId: PAYMENT,
+          occurredAt: expect.any(String),
+        } satisfies Record<keyof OrderPaidEvent, unknown>,
+      ]);
     });
 
-    it('is a no-op for an already PAID order (duplicate event delivery)', async () => {
+    it('is a no-op for an already PAID order (duplicate event delivery): no second order.paid', async () => {
       const order = orders.seed({ status: OrderStatus.PAID });
 
-      await expect(service.markPaid(order.id)).resolves.toBeUndefined();
+      await expect(service.markPaid(order.id, PAYMENT)).resolves.toBeUndefined();
       expect(orders.rows[0].status).toBe(OrderStatus.PAID);
+      expect(outbox.stored).toEqual([]);
     });
 
-    it('does not resurrect a CANCELLED order', async () => {
+    it('does not resurrect a CANCELLED order and announces nothing (the payment gets refunded)', async () => {
       const order = orders.seed({ status: OrderStatus.CANCELLED, cancelReason: 'Card declined' });
 
-      await expect(service.markPaid(order.id)).resolves.toBeUndefined();
+      await expect(service.markPaid(order.id, PAYMENT)).resolves.toBeUndefined();
       expect(orders.rows[0].status).toBe(OrderStatus.CANCELLED);
+      expect(outbox.stored).toEqual([]);
     });
 
     it('does not throw for an unknown order', async () => {
-      await expect(service.markPaid(randomUUID())).resolves.toBeUndefined();
+      await expect(service.markPaid(randomUUID(), PAYMENT)).resolves.toBeUndefined();
+    });
+
+    it('rolls the status back when order.paid cannot be stored', async () => {
+      const order = orders.seed({ status: OrderStatus.PENDING });
+      outbox.failNextPublish();
+
+      await expect(service.markPaid(order.id, PAYMENT)).rejects.toThrow();
+      expect(orders.rows[0].status).toBe(OrderStatus.PENDING);
     });
   });
 

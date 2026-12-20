@@ -21,6 +21,16 @@ h1 {
   list-style: none;
 }
 
+.more {
+  align-self: center;
+}
+
+.more-error {
+  margin: 0;
+  text-align: center;
+  color: var(--color-danger);
+}
+
 .row-skeleton {
   display: flex;
   gap: var(--space-4);

@@ -2,9 +2,9 @@ import {
   IdempotencyService,
   OrderCancelledEvent,
   OrderCreatedEvent,
+  OrderPaidEvent,
   PaymentFailedEvent,
   PaymentRefundedEvent,
-  PaymentSucceededEvent,
   UserRegisteredEvent,
 } from '@app/common';
 import { Injectable, Logger } from '@nestjs/common';
@@ -16,9 +16,9 @@ import {
   EmailMessage,
   orderCancelledEmail,
   orderCreatedEmail,
+  orderPaidEmail,
   paymentFailedEmail,
   paymentRefundedEmail,
-  paymentSucceededEmail,
   welcomeEmail,
 } from '../mail/templates';
 
@@ -61,10 +61,9 @@ export class NotificationsService {
     );
   }
 
-  async onPaymentSucceeded(event: PaymentSucceededEvent, eventId: string): Promise<void> {
-    await this.idempotency.runOnce(eventId, () =>
-      this.notify(event.userId, paymentSucceededEmail(event)),
-    );
+  /** From orders, not payments: a payment for an already cancelled order is refunded, not "paid". */
+  async onOrderPaid(event: OrderPaidEvent, eventId: string): Promise<void> {
+    await this.idempotency.runOnce(eventId, () => this.notify(event.userId, orderPaidEmail(event)));
   }
 
   async onPaymentFailed(event: PaymentFailedEvent, eventId: string): Promise<void> {

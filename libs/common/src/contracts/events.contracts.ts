@@ -35,6 +35,18 @@ export interface OrderCancelledEvent {
   occurredAt: string;
 }
 
+/**
+ * The order moved PENDING → PAID (orders, conditional update). Not published for an order that was
+ * already cancelled when its payment arrived: that payment is refunded instead.
+ */
+export interface OrderPaidEvent {
+  orderId: string;
+  userId: string;
+  totalAmount: number;
+  paymentId: string;
+  occurredAt: string;
+}
+
 export interface PaymentSucceededEvent {
   paymentId: string;
   orderId: string;

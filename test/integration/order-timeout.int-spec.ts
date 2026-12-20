@@ -77,7 +77,7 @@ describe('OrdersService.cancelExpired (PostgreSQL)', () => {
     const find = repository.find.bind(repository);
     jest.spyOn(repository, 'find').mockImplementationOnce(async (options) => {
       const rows = await find(options);
-      await service.markPaid(racing); // payment.succeeded handled right now
+      await service.markPaid(racing, randomUUID()); // payment.succeeded handled right now
       return rows;
     });
 

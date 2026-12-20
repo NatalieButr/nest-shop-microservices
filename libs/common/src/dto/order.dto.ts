@@ -4,6 +4,7 @@ import {
   ArrayNotEmpty,
   IsArray,
   IsInt,
+  IsOptional,
   IsUUID,
   Max,
   Min,
@@ -74,4 +75,28 @@ export class ProductView {
   description: string;
   /** In cents. */
   price: number;
+}
+
+export const ORDERS_PAGE_SIZE = 20;
+
+/** GET /orders: one page, newest first. */
+export class ListOrdersQuery {
+  /** Orders per page, 1–100. */
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(100)
+  limit?: number;
+
+  /** `nextCursor` of the previous page; omit for the first page. */
+  @IsOptional()
+  @IsUUID()
+  cursor?: string;
+}
+
+export class OrderPage {
+  items: OrderView[];
+  /** Pass as `cursor` to get the next page; null on the last page. */
+  nextCursor: string | null;
 }

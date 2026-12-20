@@ -16,4 +16,10 @@ export class UsersEnv extends OutboxEnv {
 
   @EnvPositiveInt()
   REFRESH_TOKEN_TTL_SECONDS?: number;
+
+  @EnvPositiveInt()
+  REFRESH_TOKEN_CLEANUP_MS?: number;
+
+  @EnvPositiveInt()
+  REFRESH_TOKEN_CLEANUP_BATCH_SIZE?: number;
 }

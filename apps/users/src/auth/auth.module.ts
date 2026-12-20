@@ -5,6 +5,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { UsersModule } from '../users/users.module';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { RefreshTokenCleaner } from './refresh-token.cleaner';
 import { RefreshTokensService } from './refresh-tokens.service';
 
 @Module({
@@ -21,6 +22,6 @@ import { RefreshTokensService } from './refresh-tokens.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, RefreshTokensService],
+  providers: [AuthService, RefreshTokensService, RefreshTokenCleaner],
 })
 export class AuthModule {}

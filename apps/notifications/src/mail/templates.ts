@@ -1,9 +1,9 @@
 import {
   OrderCancelledEvent,
   OrderCreatedEvent,
+  OrderPaidEvent,
   PaymentFailedEvent,
   PaymentRefundedEvent,
-  PaymentSucceededEvent,
   UserRegisteredEvent,
 } from '@app/common';
 import {
@@ -81,9 +81,10 @@ export function orderCreatedEmail(event: OrderCreatedEvent): EmailMessage {
   };
 }
 
-export function paymentSucceededEmail(event: PaymentSucceededEvent): EmailMessage {
+/** Sent on order.paid: only for an order that really became PAID (not for a late, refunded payment). */
+export function orderPaidEmail(event: OrderPaidEvent): EmailMessage {
   const id = shortId(event.orderId);
-  const amount = formatMoney(event.amount);
+  const amount = formatMoney(event.totalAmount);
   const title = 'Payment received';
   return {
     subject: `Order #${id} is paid`,

@@ -1,6 +1,7 @@
 import { UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
+import { RefreshTokenCleaner } from '../../apps/users/src/auth/refresh-token.cleaner';
 import { RefreshToken } from '../../apps/users/src/auth/refresh-token.entity';
 import { RefreshTokensService } from '../../apps/users/src/auth/refresh-tokens.service';
 import { USERS_DATABASE } from '../../apps/users/src/database/database';
@@ -106,5 +107,24 @@ describe('RefreshTokensService (PostgreSQL)', () => {
     await db.dataSource.getRepository(User).delete({ id: userId });
 
     expect(await rows()).toEqual([]);
+  });
+
+  it('cleanup deletes expired tokens in batches and keeps live and revoked-but-valid ones', async () => {
+    const live = await service.issue(userId);
+    const { refreshToken: rotated } = await service.rotate(live); // `live` is now revoked, not expired
+    for (let i = 0; i < 5; i++) await service.issue(userId);
+    await db.dataSource.query(
+      `UPDATE refresh_tokens SET expires_at = now() - interval '1 day'
+       WHERE id IN (SELECT id FROM refresh_tokens ORDER BY created_at DESC LIMIT 5)`,
+    );
+    const cleaner = new RefreshTokenCleaner(
+      db.dataSource,
+      new ConfigService({ REFRESH_TOKEN_CLEANUP_BATCH_SIZE: 2 }),
+    );
+
+    expect(await cleaner.purge(new Date())).toBe(5);
+
+    expect(await rows()).toHaveLength(2);
+    await expect(service.rotate(rotated)).resolves.toMatchObject({ userId });
   });
 });

@@ -1,4 +1,4 @@
-import { Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import { Check, Column, CreateDateColumn, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
 /**
  * PROCESSING: the order is claimed, the charge is in progress (or was interrupted).
@@ -19,6 +19,7 @@ export enum PaymentStatus {
 @Index('idx_payments_refund_owed', ['createdAt'], {
   where: `status = 'SUCCEEDED' AND cancel_reason IS NOT NULL`,
 })
+@Check('chk_payments_amount_positive', `"amount" > 0`)
 export class Payment {
   @PrimaryGeneratedColumn('uuid')
   id: string;

@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { OrderStatus, OrderView } from '@api/models';
+import { OrderPage, OrderStatus, OrderView } from '@api/models';
 import { ICON_PACK } from '@testing/catalog';
 import { OrdersPage } from './orders.page';
 
@@ -35,8 +35,8 @@ describe('OrdersPage', () => {
 
   afterEach(() => http.verify());
 
-  const answer = async (body: OrderView[]) => {
-    http.expectOne('/api/orders').flush(body);
+  const answer = async (items: OrderView[], nextCursor: string | null = null) => {
+    http.expectOne('/api/orders').flush({ items, nextCursor } satisfies OrderPage);
     await fixture.whenStable();
   };
 
@@ -75,7 +75,8 @@ describe('OrdersPage', () => {
       ]),
     );
 
-    it('lists them in the order the API gives (newest first is the API’s job)', () => {
+    it('lists them in the order the API gives (newest first is the API’s job); one page, no "Show more"', () => {
+      expect(button('Show more')).toBeUndefined();
       expect([...rows()].map((row) => row.querySelector('.id')?.textContent?.trim())).toEqual([
         '#30000000',
         '#20000000',
@@ -92,6 +93,52 @@ describe('OrdersPage', () => {
     it('drops the placeholder and the loading message', () => {
       expect(page.querySelector('[aria-busy="true"]')).toBeNull();
       expect(page.querySelector('.visually-hidden[role="status"]')?.textContent?.trim()).toBe('');
+    });
+  });
+
+  describe('more than one page (AC-1.6)', () => {
+    const more = (cursor: string) => http.expectOne(`/api/orders?cursor=${cursor}`);
+
+    beforeEach(() =>
+      answer(
+        [order(3, OrderStatus.PAID), order(2, OrderStatus.PAID)],
+        order(2, OrderStatus.PAID).id,
+      ),
+    );
+
+    it('"Show more" appends the next page below and disappears on the last one', async () => {
+      button('Show more')?.click();
+      more(order(2, OrderStatus.PAID).id).flush({
+        items: [order(1, OrderStatus.CANCELLED)],
+        nextCursor: null,
+      } satisfies OrderPage);
+      await fixture.whenStable();
+
+      expect([...rows()].map((row) => row.querySelector('.id')?.textContent?.trim())).toEqual([
+        '#30000000',
+        '#20000000',
+        '#10000000',
+      ]);
+      expect(button('Show more')).toBeUndefined();
+    });
+
+    it('keeps the loaded orders when the next page fails, and "Show more" tries again', async () => {
+      button('Show more')?.click();
+      more(order(2, OrderStatus.PAID).id).flush(null, { status: 503, statusText: 'Error' });
+      await fixture.whenStable();
+
+      expect(rows()).toHaveLength(2);
+      expect(page.querySelector('[role="alert"]')?.textContent?.trim()).toBe(
+        'Could not load more orders.',
+      );
+
+      button('Show more')?.click();
+      more(order(2, OrderStatus.PAID).id).flush({
+        items: [],
+        nextCursor: null,
+      } satisfies OrderPage);
+      await fixture.whenStable();
+      expect(page.querySelector('[role="alert"]')).toBeNull();
     });
   });
 

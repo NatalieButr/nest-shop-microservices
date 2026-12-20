@@ -2,9 +2,9 @@ import {
   IdempotencyService,
   OrderCancelledEvent,
   OrderCreatedEvent,
+  OrderPaidEvent,
   PaymentFailedEvent,
   PaymentRefundedEvent,
-  PaymentSucceededEvent,
   UserRegisteredEvent,
 } from '@app/common';
 import { Repository } from 'typeorm';
@@ -13,9 +13,9 @@ import { MailerService } from '../mail/mailer.service';
 import {
   orderCancelledEmail,
   orderCreatedEmail,
+  orderPaidEmail,
   paymentFailedEmail,
   paymentRefundedEmail,
-  paymentSucceededEmail,
   welcomeEmail,
 } from '../mail/templates';
 import { NotificationsService } from './notifications.service';
@@ -56,11 +56,11 @@ const orderCreated = (userId = ALICE): OrderCreatedEvent => ({
   occurredAt: NOW,
 });
 
-const paymentSucceeded = (userId = ALICE): PaymentSucceededEvent => ({
-  paymentId: 'd4d4d4d4-0000-4000-8000-000000000004',
+const orderPaid = (userId = ALICE): OrderPaidEvent => ({
   orderId: ORDER_ID,
   userId,
-  amount: 12900,
+  totalAmount: 12900,
+  paymentId: 'd4d4d4d4-0000-4000-8000-000000000004',
   occurredAt: NOW,
 });
 
@@ -183,13 +183,10 @@ describe('NotificationsService', () => {
       );
     });
 
-    it('payment.succeeded → "order paid" email', async () => {
-      await service.onPaymentSucceeded(paymentSucceeded(), 'evt-paid');
+    it('order.paid → "order paid" email', async () => {
+      await service.onOrderPaid(orderPaid(), 'evt-paid');
 
-      expect(mailer.send).toHaveBeenCalledWith(
-        'alice@example.com',
-        paymentSucceededEmail(paymentSucceeded()),
-      );
+      expect(mailer.send).toHaveBeenCalledWith('alice@example.com', orderPaidEmail(orderPaid()));
     });
 
     it('payment.failed → "order cancelled" email with the reason', async () => {
@@ -245,10 +242,7 @@ describe('NotificationsService', () => {
         'order.created',
         (s: NotificationsService) => s.onOrderCreated(orderCreated(STRANGER), 'evt-1'),
       ],
-      [
-        'payment.succeeded',
-        (s: NotificationsService) => s.onPaymentSucceeded(paymentSucceeded(STRANGER), 'evt-2'),
-      ],
+      ['order.paid', (s: NotificationsService) => s.onOrderPaid(orderPaid(STRANGER), 'evt-2')],
       [
         'payment.failed',
         (s: NotificationsService) => s.onPaymentFailed(paymentFailed(STRANGER), 'evt-3'),
@@ -270,10 +264,7 @@ describe('NotificationsService', () => {
         'order.created',
         (s: NotificationsService, id: string) => s.onOrderCreated(orderCreated(), id),
       ],
-      [
-        'payment.succeeded',
-        (s: NotificationsService, id: string) => s.onPaymentSucceeded(paymentSucceeded(), id),
-      ],
+      ['order.paid', (s: NotificationsService, id: string) => s.onOrderPaid(orderPaid(), id)],
       [
         'payment.failed',
         (s: NotificationsService, id: string) => s.onPaymentFailed(paymentFailed(), id),

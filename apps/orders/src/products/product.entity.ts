@@ -1,8 +1,9 @@
 import { ProductCategory } from '@app/common';
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import { Check, Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 /** Reference data: rows come from migrations (ReplaceCatalog), not from the app. */
 @Entity('products')
+@Check('chk_products_price_positive', `"price" > 0`)
 export class Product {
   @PrimaryGeneratedColumn('uuid')
   id: string;

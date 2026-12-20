@@ -1,5 +1,5 @@
-import { CreateOrderDto, OrderView } from '@app/common';
-import { Body, Controller, Get, Param, ParseUUIDPipe, Post } from '@nestjs/common';
+import { CreateOrderDto, ListOrdersQuery, OrderPage, OrderView } from '@app/common';
+import { Body, Controller, Get, Param, ParseUUIDPipe, Post, Query } from '@nestjs/common';
 import { UserId } from '../auth/user-id.decorator';
 import { OrdersService } from './orders.service';
 
@@ -13,8 +13,8 @@ export class OrdersController {
   }
 
   @Get()
-  findAll(@UserId() userId: string): Promise<OrderView[]> {
-    return this.ordersService.findAllForUser(userId);
+  findAll(@UserId() userId: string, @Query() query: ListOrdersQuery): Promise<OrderPage> {
+    return this.ordersService.findAllForUser(userId, query);
   }
 
   @Get(':id')
