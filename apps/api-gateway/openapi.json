@@ -103,7 +103,7 @@
           "200": {
             "headers": {
               "Set-Cookie": {
-                "description": "access_token=<jwt>; HttpOnly; Secure; SameSite=Strict; Path=/api; Max-Age=<token lifetime>",
+                "description": "access_token=<jwt>; HttpOnly; Secure; SameSite=Strict; Path=/api; Max-Age=<access token lifetime>, refresh_token=<token>; HttpOnly; Secure; SameSite=Strict; Path=/api/auth; Max-Age=<refresh token lifetime>",
                 "schema": {
                   "type": "string"
                 }
@@ -157,7 +157,39 @@
             }
           }
         },
-        "summary": "Sign in. Browsers get the session as an httpOnly cookie; API clients can use the token\nfrom the body as `Authorization: Bearer <token>`.",
+        "summary": "Sign in. Browsers get the session as httpOnly cookies (a short-lived access token and a refresh\ntoken); API clients can use the access token from the body as `Authorization: Bearer <token>`.",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/refresh": {
+      "post": {
+        "operationId": "authRefresh",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Both session cookies renewed",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccessTokenResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No, unknown, expired or already used refresh token: sign in again",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Renew the session from the refresh cookie: new access token, new refresh token (the old one stops\nworking). Browsers call it when the access token has expired (a 401).",
         "tags": [
           "auth"
         ]
@@ -169,10 +201,10 @@
         "parameters": [],
         "responses": {
           "204": {
-            "description": "Session cookie cleared"
+            "description": "Session ended, cookies cleared"
           }
         },
-        "summary": "Sign out: clears the session cookie. Safe to call without a session.",
+        "summary": "Sign out: ends the session on the server and clears both cookies. Safe to call without a session.",
         "tags": [
           "auth"
         ]
@@ -516,7 +548,7 @@
         "properties": {
           "accessToken": {
             "type": "string",
-            "description": "JWT, send as `Authorization: Bearer <token>`. Expires after JWT_EXPIRES_IN_SECONDS."
+            "description": "JWT, send as `Authorization: Bearer <token>`. Expires after JWT_EXPIRES_IN_SECONDS (15 min)."
           }
         },
         "required": [

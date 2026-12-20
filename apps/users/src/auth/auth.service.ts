@@ -1,15 +1,18 @@
 import {
-  AccessTokenResponse,
   EVENTS,
   LoginDto,
   OutboxService,
   PublicUser,
+  RefreshTokenDto,
   RegisterDto,
+  SessionTokens,
   UserRegisteredEvent,
 } from '@app/common';
 import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
+import { User } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
+import { RefreshTokensService } from './refresh-tokens.service';
 import { compare, hash } from 'bcryptjs';
 import { QueryFailedError } from 'typeorm';
 
@@ -29,6 +32,7 @@ export class AuthService {
     private readonly usersService: UsersService,
     private readonly jwtService: JwtService,
     private readonly outbox: OutboxService,
+    private readonly refreshTokens: RefreshTokensService,
   ) {}
 
   async register(dto: RegisterDto): Promise<PublicUser> {
@@ -64,7 +68,8 @@ export class AuthService {
     }
   }
 
-  async login(dto: LoginDto): Promise<AccessTokenResponse> {
+  /** Starts a session: a short-lived access JWT and a refresh token (a new session family). */
+  async login(dto: LoginDto): Promise<SessionTokens> {
     const normalizedEmail = dto.email.trim().toLowerCase();
 
     const user = await this.usersService.findByEmail(normalizedEmail);
@@ -72,11 +77,30 @@ export class AuthService {
     const passwordMatches = await compare(dto.password, user?.passwordHash ?? TIMING_DUMMY_HASH);
 
     if (user && passwordMatches) {
-      const accessToken = await this.jwtService.signAsync({ sub: user.id, email: user.email });
-
-      return { accessToken };
+      return {
+        accessToken: await this.signAccessToken(user),
+        refreshToken: await this.refreshTokens.issue(user.id),
+      };
     }
 
     throw new UnauthorizedException('Invalid Credentials');
+  }
+
+  /** Rotates the refresh token and signs a new access JWT. Any problem is a 401. */
+  async refresh(dto: RefreshTokenDto): Promise<SessionTokens> {
+    const { userId, refreshToken } = await this.refreshTokens.rotate(dto.refreshToken);
+    const user = await this.usersService.findById(userId);
+    if (!user) throw new UnauthorizedException('Invalid refresh token');
+
+    return { accessToken: await this.signAccessToken(user), refreshToken };
+  }
+
+  /** Ends the session of this refresh token (its access JWT expires on its own, minutes later). */
+  logout(dto: RefreshTokenDto): Promise<void> {
+    return this.refreshTokens.revoke(dto.refreshToken);
+  }
+
+  private signAccessToken(user: User): Promise<string> {
+    return this.jwtService.signAsync({ sub: user.id, email: user.email });
   }
 }

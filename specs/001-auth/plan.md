@@ -68,4 +68,4 @@ the error still reaches the caller.
 - **Sign-up = register + login** (two calls): the API keeps register and login separate on purpose.
   If login fails right after register, show the sign-in page with the email filled in
   (passed in router navigation `state`, not in the URL: an email in a query string ends up in history and logs).
-- **No refresh token:** after 1 hour the next API call returns 401 and the interceptor handles it.
+- **Refresh token (added later):** the access cookie lives 15 minutes, a refresh cookie (`Path=/api/auth`, 30 days, rotated on use) renews it. On a 401 the interceptor calls `POST /api/auth/refresh` once (shared by parallel calls) and repeats the request; if that fails, it signs out (AC-4.2). Logout revokes the session on the server.

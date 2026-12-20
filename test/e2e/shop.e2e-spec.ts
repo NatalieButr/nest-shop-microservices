@@ -100,6 +100,40 @@ describe('nest-shop (e2e)', () => {
       expect(cleared).toMatch(/^access_token=;/);
     });
 
+    it('renews the session with the refresh cookie (rotated) and revokes it on logout', async () => {
+      const email = newEmail();
+      await call('POST', '/auth/register', { body: { email, password: PASSWORD } });
+      const cookieOf = (res: globalThis.Response, name: string) =>
+        res.headers
+          .getSetCookie()
+          .find((c) => c.startsWith(`${name}=`))
+          ?.split(';')[0];
+      const post = (path: string, cookie: string) =>
+        fetch(`${BASE_URL}${path}`, { method: 'POST', headers: { Cookie: cookie } });
+
+      const login = await fetch(`${BASE_URL}/auth/login`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password: PASSWORD }),
+      });
+      const firstRefresh = cookieOf(login, 'refresh_token')!;
+      expect(await login.json()).not.toHaveProperty('refreshToken');
+
+      const renewed = await post('/auth/refresh', firstRefresh);
+      expect(renewed.status).toBe(200);
+      const access = cookieOf(renewed, 'access_token')!;
+      const secondRefresh = cookieOf(renewed, 'refresh_token')!;
+      expect(secondRefresh).not.toBe(firstRefresh);
+      expect((await fetch(`${BASE_URL}/users/me`, { headers: { Cookie: access } })).status).toBe(
+        200,
+      );
+      // The old refresh token is single-use.
+      expect((await post('/auth/refresh', firstRefresh)).status).toBe(401);
+
+      expect((await post('/auth/logout', secondRefresh)).status).toBe(204);
+      expect((await post('/auth/refresh', secondRefresh)).status).toBe(401);
+    });
+
     it('rejects a duplicate email with 409', async () => {
       const email = newEmail();
       await call('POST', '/auth/register', { body: { email, password: PASSWORD } });

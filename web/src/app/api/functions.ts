@@ -4,6 +4,8 @@ export type { AuthRegister$Params as AuthRegister$Params } from './fn/auth/auth-
 export { authRegister as authRegister } from './fn/auth/auth-register';
 export type { AuthLogin$Params as AuthLogin$Params } from './fn/auth/auth-login';
 export { authLogin as authLogin } from './fn/auth/auth-login';
+export type { AuthRefresh$Params as AuthRefresh$Params } from './fn/auth/auth-refresh';
+export { authRefresh as authRefresh } from './fn/auth/auth-refresh';
 export type { AuthLogout$Params as AuthLogout$Params } from './fn/auth/auth-logout';
 export { authLogout as authLogout } from './fn/auth/auth-logout';
 export type { UsersMe$Params as UsersMe$Params } from './fn/users/users-me';

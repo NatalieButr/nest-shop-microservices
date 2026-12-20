@@ -7,6 +7,7 @@ import { EntityManager, QueryFailedError } from 'typeorm';
 import { User } from '../users/user.entity';
 import { UsersService } from '../users/users.service';
 import { AuthService } from './auth.service';
+import { RefreshTokensService } from './refresh-tokens.service';
 
 const JWT_SECRET = 'test-secret';
 
@@ -22,16 +23,23 @@ function makeUser(overrides: Partial<User> = {}): User {
 
 describe('AuthService', () => {
   let service: AuthService;
-  let usersService: { findByEmail: jest.Mock; create: jest.Mock };
+  let usersService: { findByEmail: jest.Mock; findById: jest.Mock; create: jest.Mock };
+  let refreshTokens: { issue: jest.Mock; rotate: jest.Mock; revoke: jest.Mock };
   let users: { rows: User[]; save: jest.Mock };
   let outbox: FakeOutbox;
   const jwtService = new JwtService({ secret: JWT_SECRET, signOptions: { expiresIn: 3600 } });
 
   beforeEach(() => {
+    refreshTokens = {
+      issue: jest.fn().mockResolvedValue('refresh-1'),
+      rotate: jest.fn(),
+      revoke: jest.fn().mockResolvedValue(undefined),
+    };
     users = { rows: [], save: jest.fn(async (user: User) => (users.rows.push(user), user)) };
     outbox = new FakeOutbox().register(User, users);
     usersService = {
       findByEmail: jest.fn(),
+      findById: jest.fn(),
       // Like the real UsersService.create: writes through the given transaction manager, if any.
       create: jest.fn((email: string, passwordHash: string, manager?: EntityManager) => {
         const user = makeUser({ email, passwordHash });
@@ -42,6 +50,7 @@ describe('AuthService', () => {
       usersService as unknown as UsersService,
       jwtService,
       outbox as unknown as OutboxService,
+      refreshTokens as unknown as RefreshTokensService,
     );
   });
 
@@ -174,6 +183,19 @@ describe('AuthService', () => {
       expect(payload.email).toBe(user.email);
     });
 
+    it('starts a session: a refresh token for this user', async () => {
+      const user = makeUser({ passwordHash: await bcrypt.hash('super-secret', 4) });
+      usersService.findByEmail.mockResolvedValue(user);
+
+      const { refreshToken } = await service.login({
+        email: 'natalie@example.com',
+        password: 'super-secret',
+      });
+
+      expect(refreshToken).toBe('refresh-1');
+      expect(refreshTokens.issue).toHaveBeenCalledWith(user.id);
+    });
+
     it('throws UnauthorizedException for a wrong password', async () => {
       usersService.findByEmail.mockResolvedValue(
         makeUser({ passwordHash: await bcrypt.hash('super-secret', 4) }),
@@ -212,6 +234,45 @@ describe('AuthService', () => {
       expect(unknownEmail).toBeInstanceOf(UnauthorizedException);
       expect(wrongPassword).toBeInstanceOf(UnauthorizedException);
       expect((unknownEmail as Error).message).toBe((wrongPassword as Error).message);
+    });
+  });
+
+  describe('refresh', () => {
+    it('rotates the refresh token and signs a new access JWT for its user', async () => {
+      const user = makeUser();
+      refreshTokens.rotate.mockResolvedValue({ userId: user.id, refreshToken: 'refresh-2' });
+      usersService.findById.mockResolvedValue(user);
+
+      const tokens = await service.refresh({ refreshToken: 'refresh-1' });
+
+      expect(refreshTokens.rotate).toHaveBeenCalledWith('refresh-1');
+      expect(tokens.refreshToken).toBe('refresh-2');
+      expect((await jwtService.verifyAsync<JwtPayload>(tokens.accessToken)).sub).toBe(user.id);
+    });
+
+    it('401 when the user no longer exists', async () => {
+      refreshTokens.rotate.mockResolvedValue({ userId: 'gone', refreshToken: 'refresh-2' });
+      usersService.findById.mockResolvedValue(null);
+
+      await expect(service.refresh({ refreshToken: 'refresh-1' })).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+    });
+
+    it('passes a 401 from the token store through', async () => {
+      refreshTokens.rotate.mockRejectedValue(new UnauthorizedException());
+
+      await expect(service.refresh({ refreshToken: 'stolen' })).rejects.toBeInstanceOf(
+        UnauthorizedException,
+      );
+    });
+  });
+
+  describe('logout', () => {
+    it('revokes the session of the refresh token', async () => {
+      await service.logout({ refreshToken: 'refresh-1' });
+
+      expect(refreshTokens.revoke).toHaveBeenCalledWith('refresh-1');
     });
   });
 });

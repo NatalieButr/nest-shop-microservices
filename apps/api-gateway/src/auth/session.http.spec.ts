@@ -1,4 +1,4 @@
-import { INestApplication } from '@nestjs/common';
+import { HttpException, INestApplication } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
@@ -10,7 +10,7 @@ import { UsersClient } from '../users/users.client';
 import { UsersController } from '../users/users.controller';
 import { AuthController } from './auth.controller';
 import { JwtAuthGuard } from './jwt-auth.guard';
-import { SESSION_COOKIE, SessionCookie } from './session-cookie';
+import { REFRESH_COOKIE, SESSION_COOKIE, SessionCookie } from './session-cookie';
 
 const JWT_SECRET = 'test-secret';
 const USER = { id: '7d2c3b4e-1f0a-4e2b-9c1d-2a3b4c5d6e7f', email: 'natalie@example.com' };
@@ -26,6 +26,8 @@ describe('Session cookie (gateway over HTTP)', () => {
 
   const usersClient = {
     login: jest.fn(),
+    refresh: jest.fn(),
+    logout: jest.fn(),
     register: jest.fn(),
     findById: jest.fn(),
   };
@@ -35,7 +37,9 @@ describe('Session cookie (gateway over HTTP)', () => {
       imports: [
         ConfigModule.forRoot({
           ignoreEnvFile: true,
-          load: [() => ({ JWT_SECRET, JWT_EXPIRES_IN_SECONDS: 3600 })],
+          load: [
+            () => ({ JWT_SECRET, JWT_EXPIRES_IN_SECONDS: 900, REFRESH_TOKEN_TTL_SECONDS: 2592000 }),
+          ],
         }),
         JwtModule.register({ secret: JWT_SECRET }),
         // Not about rate limiting (see auth-throttle.http.spec.ts): high enough to never trigger.
@@ -57,7 +61,9 @@ describe('Session cookie (gateway over HTTP)', () => {
 
   beforeEach(() => {
     jest.clearAllMocks();
-    usersClient.login.mockResolvedValue({ accessToken: validToken });
+    usersClient.login.mockResolvedValue({ accessToken: validToken, refreshToken: 'refresh-1' });
+    usersClient.refresh.mockResolvedValue({ accessToken: validToken, refreshToken: 'refresh-2' });
+    usersClient.logout.mockResolvedValue(undefined);
     usersClient.findById.mockResolvedValue({ ...USER, createdAt: new Date().toISOString() });
   });
 
@@ -68,8 +74,12 @@ describe('Session cookie (gateway over HTTP)', () => {
       body: JSON.stringify({ email: USER.email, password: 'super-secret' }),
     });
 
-  const sessionCookieOf = (res: Response) =>
-    res.headers.getSetCookie().find((cookie) => cookie.startsWith(`${SESSION_COOKIE}=`));
+  const cookieOf = (res: Response, name: string) =>
+    res.headers.getSetCookie().find((cookie) => cookie.startsWith(`${name}=`));
+  const sessionCookieOf = (res: Response) => cookieOf(res, SESSION_COOKIE);
+  const refreshCookieOf = (res: Response) => cookieOf(res, REFRESH_COOKIE);
+  const post = (path: string, cookie?: string) =>
+    fetch(`${baseUrl}${path}`, { method: 'POST', headers: cookie ? { Cookie: cookie } : {} });
 
   const me = (headers: Record<string, string> = {}) => fetch(`${baseUrl}/users/me`, { headers });
 
@@ -89,10 +99,21 @@ describe('Session cookie (gateway over HTTP)', () => {
     it('lets the cookie expire together with the token', async () => {
       const cookie = sessionCookieOf(await login());
 
-      expect(cookie).toMatch(/; Max-Age=3600/i);
+      expect(cookie).toMatch(/; Max-Age=900/i);
     });
 
-    it('still returns the token in the body for API clients', async () => {
+    it('sets the refresh token as an httpOnly cookie sent only to /api/auth, for 30 days', async () => {
+      const cookie = refreshCookieOf(await login());
+
+      expect(cookie).toContain(`${REFRESH_COOKIE}=refresh-1`);
+      expect(cookie).toMatch(/; HttpOnly/i);
+      expect(cookie).toMatch(/; Secure/i);
+      expect(cookie).toMatch(/; SameSite=Strict/i);
+      expect(cookie).toMatch(/; Path=\/api\/auth(;|$)/i);
+      expect(cookie).toMatch(/; Max-Age=2592000/i);
+    });
+
+    it('still returns the access token in the body for API clients, never the refresh token', async () => {
       expect(await (await login()).json()).toEqual({ accessToken: validToken });
     });
 
@@ -127,22 +148,60 @@ describe('Session cookie (gateway over HTTP)', () => {
     });
   });
 
+  describe('POST /auth/refresh', () => {
+    it('renews both cookies from the refresh cookie', async () => {
+      const res = await post('/auth/refresh', `${REFRESH_COOKIE}=refresh-1`);
+
+      expect(res.status).toBe(200);
+      expect(usersClient.refresh).toHaveBeenCalledWith('refresh-1');
+      expect(sessionCookieOf(res)).toContain(`${SESSION_COOKIE}=${validToken}`);
+      expect(refreshCookieOf(res)).toContain(`${REFRESH_COOKIE}=refresh-2`);
+      expect(await res.json()).toEqual({ accessToken: validToken });
+    });
+
+    it('401 without a refresh cookie, without asking users-service', async () => {
+      expect((await post('/auth/refresh')).status).toBe(401);
+      expect(usersClient.refresh).not.toHaveBeenCalled();
+    });
+
+    it('a rejected refresh token: 401 and both cookies cleared', async () => {
+      usersClient.refresh.mockRejectedValue(new HttpException('Invalid refresh token', 401));
+
+      const res = await post('/auth/refresh', `${REFRESH_COOKIE}=stolen`);
+
+      expect(res.status).toBe(401);
+      expect(sessionCookieOf(res)).toMatch(/Expires=Thu, 01 Jan 1970/i);
+      expect(refreshCookieOf(res)).toMatch(/Expires=Thu, 01 Jan 1970/i);
+    });
+  });
+
   describe('POST /auth/logout', () => {
-    it('answers 204 and clears the cookie (same path, expired)', async () => {
-      const res = await fetch(`${baseUrl}/auth/logout`, {
-        method: 'POST',
-        headers: { Cookie: `${SESSION_COOKIE}=${validToken}` },
-      });
+    it('revokes the session in users-service and clears both cookies (same paths, expired)', async () => {
+      const res = await post(
+        '/auth/logout',
+        `${SESSION_COOKIE}=${validToken}; ${REFRESH_COOKIE}=refresh-1`,
+      );
 
       expect(res.status).toBe(204);
-      const cookie = sessionCookieOf(res);
-      expect(cookie).toMatch(new RegExp(`^${SESSION_COOKIE}=;`));
-      expect(cookie).toMatch(/; Path=\/api(;|$)/i);
-      expect(cookie).toMatch(/Expires=Thu, 01 Jan 1970/i);
+      expect(usersClient.logout).toHaveBeenCalledWith('refresh-1');
+      expect(sessionCookieOf(res)).toMatch(new RegExp(`^${SESSION_COOKIE}=;`));
+      expect(sessionCookieOf(res)).toMatch(/; Path=\/api(;|$)/i);
+      expect(refreshCookieOf(res)).toMatch(/; Path=\/api\/auth(;|$)/i);
+      expect(refreshCookieOf(res)).toMatch(/Expires=Thu, 01 Jan 1970/i);
+    });
+
+    it('still signs out when users-service is down', async () => {
+      usersClient.logout.mockRejectedValue(new Error('unavailable'));
+
+      const res = await post('/auth/logout', `${REFRESH_COOKIE}=refresh-1`);
+
+      expect(res.status).toBe(204);
+      expect(refreshCookieOf(res)).toMatch(/Expires=Thu, 01 Jan 1970/i);
     });
 
     it('works without a session too (idempotent)', async () => {
-      expect((await fetch(`${baseUrl}/auth/logout`, { method: 'POST' })).status).toBe(204);
+      expect((await post('/auth/logout')).status).toBe(204);
+      expect(usersClient.logout).not.toHaveBeenCalled();
     });
   });
 

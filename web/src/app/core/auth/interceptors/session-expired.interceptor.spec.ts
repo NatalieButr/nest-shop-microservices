@@ -14,17 +14,22 @@ import { AuthService } from '../services/auth.service';
 import { SESSION_CHECK } from '../services/session-check';
 import { sessionExpiredInterceptor } from './session-expired.interceptor';
 
-/** 001-auth T6 — AC-4.2: an expired session signs the user out and asks them to sign in again. */
+/** 001-auth T6 — AC-4.2: an expired session is renewed; if it can't be, the user signs in again. */
 describe('sessionExpiredInterceptor', () => {
   let http: HttpClient;
   let backend: HttpTestingController;
   let router: Router;
   const isSignedIn = signal(true);
-  const auth = { isSignedIn, clearSession: vi.fn(() => isSignedIn.set(false)) };
+  const auth = {
+    isSignedIn,
+    clearSession: vi.fn(() => isSignedIn.set(false)),
+    refresh: vi.fn<() => Promise<boolean>>(),
+  };
 
   beforeEach(() => {
     isSignedIn.set(true);
     auth.clearSession.mockClear();
+    auth.refresh.mockReset().mockResolvedValue(false);
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([sessionExpiredInterceptor])),
@@ -49,7 +54,7 @@ describe('sessionExpiredInterceptor', () => {
     return done;
   };
 
-  it('signs out and opens sign-in with the reason and the current page on 401 (AC-4.2)', async () => {
+  it('signs out and opens sign-in with the reason and the current page when the session cannot be renewed (AC-4.2)', async () => {
     const error = await failWith(401);
 
     expect(auth.clearSession).toHaveBeenCalledTimes(1);
@@ -59,6 +64,39 @@ describe('sessionExpiredInterceptor', () => {
     // The caller still gets the error: its own code may need to stop a spinner.
     expect(error).toBeInstanceOf(HttpErrorResponse);
     expect((error as HttpErrorResponse).status).toBe(401);
+  });
+
+  it('renews the session on 401 and repeats the call once: the caller never sees the 401', async () => {
+    auth.refresh.mockResolvedValue(true);
+
+    const done = firstValueFrom(http.get('/api/orders'));
+    backend.expectOne('/api/orders').flush(null, { status: 401, statusText: 'Unauthorized' });
+    (await vi.waitFor(() => backend.expectOne('/api/orders'))).flush([{ id: 'o1' }]);
+
+    await expect(done).resolves.toEqual([{ id: 'o1' }]);
+    expect(auth.clearSession).not.toHaveBeenCalled();
+  });
+
+  it('does not refresh again when the repeated call is also 401', async () => {
+    auth.refresh.mockResolvedValue(true);
+
+    const done = firstValueFrom(http.get('/api/orders')).catch((e: unknown) => e);
+    backend.expectOne('/api/orders').flush(null, { status: 401, statusText: 'Unauthorized' });
+    (await vi.waitFor(() => backend.expectOne('/api/orders'))).flush(null, {
+      status: 401,
+      statusText: 'Unauthorized',
+    });
+
+    expect(((await done) as HttpErrorResponse).status).toBe(401);
+    expect(auth.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not try to refresh for a visitor who is not signed in', async () => {
+    isSignedIn.set(false);
+
+    await failWith(401);
+
+    expect(auth.refresh).not.toHaveBeenCalled();
   });
 
   it('leaves other errors to the caller', async () => {

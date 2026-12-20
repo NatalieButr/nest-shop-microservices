@@ -49,16 +49,51 @@ describe('AuthService', () => {
     expect(auth.isSignedIn()).toBe(true);
   });
 
-  it('marks the visitor as signed out when there is no valid session (401)', async () => {
-    await loadSessionAnswering((req) =>
+  /** Answers the POST /api/auth/refresh the service makes after a 401. */
+  const answerRefresh = async (status: 200 | 401) => {
+    const req = await vi.waitFor(() => http.expectOne('/api/auth/refresh'));
+    expect(req.request.method).toBe('POST');
+    req.flush(status === 200 ? { accessToken: 'jwt-2' } : null, {
+      status,
+      statusText: status === 200 ? 'OK' : 'Unauthorized',
+    });
+  };
+
+  it('marks the visitor as signed out when there is no valid session (401, refresh fails too)', async () => {
+    const done = loadSessionAnswering((req) =>
       req.flush(
         { statusCode: 401, message: 'Missing token' },
         { status: 401, statusText: 'Unauthorized' },
       ),
     );
+    await answerRefresh(401);
+    await done;
 
     expect(auth.user()).toBeNull();
     expect(auth.isSignedIn()).toBe(false);
+  });
+
+  it('renews an expired access token on start and keeps the user signed in (refresh cookie)', async () => {
+    const done = loadSessionAnswering((req) =>
+      req.flush(null, { status: 401, statusText: 'Unauthorized' }),
+    );
+    await answerRefresh(200);
+    (await vi.waitFor(() => http.expectOne('/api/users/me'))).flush(USER);
+    await done;
+
+    expect(auth.user()).toEqual(USER);
+  });
+
+  it('refresh(): calls made together share one request (the refresh token is single-use)', async () => {
+    const first = auth.refresh();
+    const second = auth.refresh();
+    http.expectOne('/api/auth/refresh').flush({ accessToken: 'jwt-2' });
+
+    expect(await Promise.all([first, second])).toEqual([true, true]);
+
+    const later = auth.refresh();
+    http.expectOne('/api/auth/refresh').flush(null, { status: 401, statusText: 'Unauthorized' });
+    expect(await later).toBe(false);
   });
 
   it('does not break app start when the API is down: resolves and treats the visitor as signed out', async () => {
@@ -177,6 +212,9 @@ describe('AuthService', () => {
       const me = http.expectOne('/api/users/me');
       expect(markedAsSessionCheck(me)).toBe(true);
       me.flush(null, { status: 401, statusText: 'Unauthorized' });
+      const refresh = await vi.waitFor(() => http.expectOne('/api/auth/refresh'));
+      expect(markedAsSessionCheck(refresh)).toBe(true);
+      refresh.flush(null, { status: 401, statusText: 'Unauthorized' });
       await loaded;
 
       const registered = auth.register(credentials);

@@ -13,4 +13,7 @@ export class UsersEnv extends OutboxEnv {
 
   @EnvPositiveInt()
   JWT_EXPIRES_IN_SECONDS?: number;
+
+  @EnvPositiveInt()
+  REFRESH_TOKEN_TTL_SECONDS?: number;
 }

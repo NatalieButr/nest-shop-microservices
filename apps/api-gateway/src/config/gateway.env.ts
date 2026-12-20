@@ -12,6 +12,9 @@ export class GatewayEnv extends BaseEnv {
   @EnvPositiveInt()
   JWT_EXPIRES_IN_SECONDS?: number;
 
+  @EnvPositiveInt()
+  REFRESH_TOKEN_TTL_SECONDS?: number;
+
   @EnvFlag()
   SESSION_COOKIE_SECURE?: string;
 
