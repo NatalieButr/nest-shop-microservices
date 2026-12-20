@@ -1,5 +1,10 @@
 # Weekly dependency update PRs. Minor/patch updates are grouped into one PR per ecosystem so they
-# don't flood the queue; majors come one by one (they may need code changes: Nest, Angular, TypeORM).
+# don't flood the queue; other majors come one by one (they may need code changes).
+# Ignored majors are deliberate migrations done by hand, not single-package bumps:
+# - @nestjs/*: the framework moves together (core, common, platform-express, swagger, config...);
+#   @nestjs/terminus 12 is ESM-only;
+# - typescript: the version is dictated by Nest / Angular;
+# - @types/node and the node image: they follow the Node LTS in .nvmrc (22), not the latest release.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -8,6 +13,13 @@ updates:
     groups:
       backend-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: '@nestjs/*'
+        update-types: ['version-update:semver-major']
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     open-pull-requests-limit: 5
 
   - package-ecosystem: npm
@@ -16,6 +28,11 @@ updates:
     groups:
       web-minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
     open-pull-requests-limit: 5
 
   - package-ecosystem: github-actions
@@ -28,3 +45,6 @@ updates:
   - package-ecosystem: docker
     directories: [/, /web]
     schedule: { interval: weekly }
+    ignore:
+      - dependency-name: node
+        update-types: ['version-update:semver-major']
