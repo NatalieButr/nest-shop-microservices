@@ -1,3 +1,4 @@
+import { correlationIdMiddleware } from '@app/common';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as cookieParser from 'cookie-parser';
@@ -7,6 +8,7 @@ import helmet from 'helmet';
 /** HTTP setup shared by main.ts and HTTP-level tests. */
 export function configureApp(app: INestApplication): void {
   app.setGlobalPrefix('api');
+  app.use(correlationIdMiddleware);
 
   // Behind a reverse proxy (nginx in front of the web app) the client IP is in X-Forwarded-For.
   // Trust only the proxy hops you run, or clients can spoof their IP and dodge the rate limit.

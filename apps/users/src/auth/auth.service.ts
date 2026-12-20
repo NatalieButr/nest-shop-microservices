@@ -1,5 +1,6 @@
 import {
   AccessTokenResponse,
+  EVENTS,
   LoginDto,
   OutboxService,
   PublicUser,
@@ -10,8 +11,14 @@ import { ConflictException, Injectable, UnauthorizedException } from '@nestjs/co
 import { JwtService } from '@nestjs/jwt';
 import { UsersService } from '../users/users.service';
 import { compare, hash } from 'bcryptjs';
-import { EVENTS } from '@app/common/constants/events';
 import { QueryFailedError } from 'typeorm';
+
+/**
+ * A bcrypt hash (same cost as real ones) of a random password nobody knows. Login compares against it
+ * when the email is unknown, so both failures take the same time and the timing doesn't reveal
+ * which emails are registered.
+ */
+const TIMING_DUMMY_HASH = '$2b$10$hZegdThizppSKK3KS6myaewbivnYVhbGv9YM1YqVUTgJ69yyh2TUW';
 
 const isUniqueViolation = (error: unknown): boolean =>
   error instanceof QueryFailedError && (error.driverError as { code?: string }).code === '23505';
@@ -62,7 +69,9 @@ export class AuthService {
 
     const user = await this.usersService.findByEmail(normalizedEmail);
 
-    if (user && (await compare(dto.password, user.passwordHash))) {
+    const passwordMatches = await compare(dto.password, user?.passwordHash ?? TIMING_DUMMY_HASH);
+
+    if (user && passwordMatches) {
       const accessToken = await this.jwtService.signAsync({ sub: user.id, email: user.email });
 
       return { accessToken };

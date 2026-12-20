@@ -2,6 +2,7 @@ import { CallHandler, ExecutionContext, Logger, NestInterceptor } from '@nestjs/
 import { RmqContext } from '@nestjs/microservices';
 import type { Channel, Message, Options } from 'amqplib';
 import { catchError, defaultIfEmpty, from, Observable, takeLast, tap } from 'rxjs';
+import { withCorrelationId } from '../correlation/correlation';
 import {
   deadLetterQueueName,
   decideOnFailure,
@@ -47,7 +48,12 @@ export class EventAckInterceptor implements NestInterceptor {
     const message = rmq.getMessage() as Message;
     const pattern = rmq.getPattern();
 
-    return next.handle().pipe(
+    // The handler and its logs, DB writes and events run under the event's correlation id.
+    const handled = withCorrelationId(
+      message.properties.correlationId ?? message.properties.messageId,
+      () => next.handle(),
+    );
+    return handled.pipe(
       takeLast(1),
       defaultIfEmpty(undefined),
       tap(() => channel.ack(message)),
@@ -72,6 +78,7 @@ export class EventAckInterceptor implements NestInterceptor {
       contentType: message.properties.contentType as string | undefined,
       // Same event, same id: dedup in the consumer must still recognise the retried copy.
       messageId: message.properties.messageId as string | undefined,
+      correlationId: message.properties.correlationId as string | undefined,
       timestamp: message.properties.timestamp as number | undefined,
       // Retry delay; ignored by the DLQ, which has no dead-letter target.
       ...(action === 'retry' && { expiration: String(this.options.delayMs) }),

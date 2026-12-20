@@ -1,6 +1,7 @@
 import { CallHandler, ExecutionContext } from '@nestjs/common';
 import { RmqContext } from '@nestjs/microservices';
 import { lastValueFrom, of, throwError } from 'rxjs';
+import { currentCorrelationId } from '../correlation/correlation';
 import { EventAckInterceptor } from './event-ack.interceptor';
 import { decideOnFailure, NonRetriableError, RETRY_COUNT_HEADER } from './retry-policy';
 
@@ -50,6 +51,7 @@ describe('EventAckInterceptor', () => {
     properties: {
       contentType: 'application/json',
       messageId: 'evt-1',
+      correlationId: 'flow-1',
       headers: { [RETRY_COUNT_HEADER]: 1 },
     },
   };
@@ -105,6 +107,27 @@ describe('EventAckInterceptor', () => {
 
     expect(requeue).toHaveBeenCalledWith('orders_queue.dlq', message.content, expect.anything());
     expect(channel.ack).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs the handler under the event's correlation id", async () => {
+    let seen: string | undefined;
+
+    await run(() => {
+      seen = currentCorrelationId();
+      return of(undefined);
+    });
+
+    expect(seen).toBe('flow-1');
+  });
+
+  it('keeps the correlation id on the retry copy', async () => {
+    await run(() => throwError(() => new Error('db is down')));
+
+    expect(requeue).toHaveBeenCalledWith(
+      'orders_queue.retry',
+      message.content,
+      expect.objectContaining({ correlationId: 'flow-1' }),
+    );
   });
 
   it('acks the original only after the broker confirmed the copy', async () => {

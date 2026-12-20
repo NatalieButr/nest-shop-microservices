@@ -2,6 +2,7 @@ import { Injectable, Logger, OnApplicationBootstrap, OnApplicationShutdown } fro
 import { ConfigService } from '@nestjs/config';
 import { DataSource } from 'typeorm';
 import { EventName } from '../constants/events';
+import { withCorrelationId } from '../correlation/correlation';
 import { EventPublisher } from '../messaging/event-publisher.service';
 import { OutboxMessage } from './outbox-message.entity';
 
@@ -74,7 +75,10 @@ export class OutboxRelay implements OnApplicationBootstrap, OnApplicationShutdow
       let published = 0;
       for (const row of rows) {
         try {
-          await this.publisher.publish(row.eventName as EventName, row.payload, row.id);
+          // The relay runs on a timer, outside the request: restore the row's id for the publish.
+          await withCorrelationId(row.correlationId ?? row.id, () =>
+            this.publisher.publish(row.eventName as EventName, row.payload, row.id),
+          );
           row.publishedAt = new Date();
           published++;
         } catch (error) {

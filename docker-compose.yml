@@ -12,6 +12,8 @@ x-app: &app
   env_file: .env # cp .env.example .env
   environment: &app-env
     NODE_ENV: production
+    # One JSON object per log line, with service and correlationId (docker compose logs | jq).
+    LOG_FORMAT: ${LOG_FORMAT:-json}
     POSTGRES_HOST: postgres
     POSTGRES_PORT: 5432
     RABBITMQ_URL: amqp://${RABBITMQ_USER:-shop}:${RABBITMQ_PASSWORD:-shop}@rabbitmq:5672

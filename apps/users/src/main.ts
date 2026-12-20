@@ -1,4 +1,4 @@
-import { MIGRATE_FLAG, runMigrations } from '@app/common';
+import { AppLogger, correlationIdMiddleware, MIGRATE_FLAG, runMigrations } from '@app/common';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
@@ -11,11 +11,12 @@ async function bootstrap() {
     return;
   }
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { logger: new AppLogger('users') });
 
   app.useGlobalPipes(
     new ValidationPipe({ whitelist: true, forbidNonWhitelisted: true, transform: true }),
   );
+  app.use(correlationIdMiddleware);
   app.enableShutdownHooks();
 
   const port = app.get(ConfigService).get<number>('USERS_PORT', 3001);

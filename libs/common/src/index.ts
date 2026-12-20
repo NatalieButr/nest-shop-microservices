@@ -30,3 +30,5 @@ export * from './health/health.module';
 export * from './health/health.controller';
 export * from './health/rabbitmq.health';
 export * from './health/dead-letter.monitor';
+export * from './correlation/correlation';
+export * from './correlation/app-logger';

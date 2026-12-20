@@ -4,6 +4,7 @@ import { randomUUID } from 'crypto';
 import { AmqpConnectionManager, ChannelWrapper, connect } from 'amqp-connection-manager';
 import type { ConfirmChannel, Options } from 'amqplib';
 import { EVENTS_EXCHANGE, EventName } from '../constants/events';
+import { currentCorrelationId } from '../correlation/correlation';
 
 /**
  * Publishes domain events to the "events" topic exchange.
@@ -48,6 +49,7 @@ export class EventPublisher implements OnModuleInit, OnModuleDestroy {
         persistent: true,
         contentType: 'application/json',
         messageId: eventId,
+        correlationId: currentCorrelationId(),
         timestamp: Date.now(),
         // Resolves only after the broker confirms; while RabbitMQ is down, fail instead of waiting forever.
         timeout: 5000,

@@ -184,6 +184,18 @@ describe('AuthService', () => {
       ).rejects.toBeInstanceOf(UnauthorizedException);
     });
 
+    it('runs bcrypt for an unknown email too, so timing does not reveal registered emails', async () => {
+      usersService.findByEmail.mockResolvedValue(null);
+      const compare = jest.spyOn(bcrypt, 'compare');
+
+      await expect(
+        service.login({ email: 'ghost@example.com', password: 'whatever1' }),
+      ).rejects.toBeInstanceOf(UnauthorizedException);
+
+      expect(compare).toHaveBeenCalledWith('whatever1', expect.stringMatching(/^\$2[aby]\$10\$/));
+      compare.mockRestore();
+    });
+
     it('gives the same error for an unknown email and a wrong password', async () => {
       usersService.findByEmail.mockResolvedValue(null);
       const unknownEmail = await service

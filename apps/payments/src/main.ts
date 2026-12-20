@@ -1,4 +1,11 @@
-import { connectEventConsumer, MIGRATE_FLAG, QUEUES, runMigrations } from '@app/common';
+import {
+  AppLogger,
+  connectEventConsumer,
+  correlationIdMiddleware,
+  MIGRATE_FLAG,
+  QUEUES,
+  runMigrations,
+} from '@app/common';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
@@ -11,9 +18,10 @@ async function bootstrap() {
     return;
   }
 
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { logger: new AppLogger('payments') });
   const config = app.get(ConfigService);
 
+  app.use(correlationIdMiddleware);
   app.enableShutdownHooks();
 
   // No public API: payments only reacts to order.* events. HTTP is kept for the health check.

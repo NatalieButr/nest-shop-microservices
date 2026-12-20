@@ -1,3 +1,4 @@
+import { AppLogger } from '@app/common';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
@@ -11,7 +12,7 @@ import {
 } from './openapi/openapi';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create(AppModule, { logger: new AppLogger('api-gateway') });
 
   configureApp(app);
   app.enableShutdownHooks(); // close connections cleanly when the container stops

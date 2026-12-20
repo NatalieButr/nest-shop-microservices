@@ -157,5 +157,12 @@ describe('Session cookie (gateway over HTTP)', () => {
       expect(res.headers.get('x-frame-options')).toBe('SAMEORIGIN');
       expect(res.headers.get('x-powered-by')).toBeNull();
     });
+
+    it("echoes the caller's X-Correlation-Id, or a new one", async () => {
+      expect((await me({ 'X-Correlation-Id': 'web-123' })).headers.get('x-correlation-id')).toBe(
+        'web-123',
+      );
+      expect((await me()).headers.get('x-correlation-id')).toMatch(/^[0-9a-f-]{36}$/);
+    });
   });
 });

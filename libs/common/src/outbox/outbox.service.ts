@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { DataSource, EntityManager } from 'typeorm';
 import { EventName } from '../constants/events';
+import { currentCorrelationId } from '../correlation/correlation';
 import { OutboxMessage } from './outbox-message.entity';
 import { OutboxRelay } from './outbox-relay';
 
@@ -28,10 +29,13 @@ export class OutboxService {
       work({
         manager,
         publish: async (event, data) => {
+          const id = randomUUID();
           await manager.insert(OutboxMessage, {
-            id: randomUUID(),
+            id,
             eventName: event,
             payload: data as OutboxMessage['payload'],
+            // Background jobs have no request: their event starts a new chain, named after itself.
+            correlationId: currentCorrelationId() ?? id,
           });
         },
       }),

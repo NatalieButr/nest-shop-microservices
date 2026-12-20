@@ -1,4 +1,11 @@
-import { EventPublisher, OutboxMessage, OutboxRelay, OutboxService } from '@app/common';
+import {
+  currentCorrelationId,
+  EventPublisher,
+  OutboxMessage,
+  OutboxRelay,
+  OutboxService,
+  withCorrelationId,
+} from '@app/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import { IsNull, Repository } from 'typeorm';
@@ -8,6 +15,7 @@ import { createTestDatabase, TestDatabase } from './support/test-database';
 /** Stands in for RabbitMQ: records what was published, can be told to fail for one event. */
 class RecordingPublisher {
   published: string[] = [];
+  correlationIds: (string | undefined)[] = [];
   failFor?: string;
   delayMs = 0;
 
@@ -15,6 +23,7 @@ class RecordingPublisher {
     if (this.delayMs) await new Promise((resolve) => setTimeout(resolve, this.delayMs));
     if (eventId === this.failFor) throw new Error('broker unavailable');
     this.published.push(eventId);
+    this.correlationIds.push(currentCorrelationId());
   }
 }
 
@@ -113,5 +122,31 @@ describe('OutboxRelay (PostgreSQL)', () => {
     await Promise.all([relay(5).drain(), relay(5).drain(), relay(5).drain()]);
 
     expect([...publisher.published].sort()).toEqual([...ids].sort());
+  });
+
+  describe('correlation id', () => {
+    const service = () =>
+      new OutboxService(db.dataSource, { kick: () => {} } as unknown as OutboxRelay);
+
+    it("stores the request's id with the event and publishes under it (relay runs outside the request)", async () => {
+      await withCorrelationId('req-42', () =>
+        service().transaction((tx) => tx.publish('user.registered', { n: 1 })),
+      );
+
+      await relay().drain();
+
+      expect((await outbox.find())[0].correlationId).toBe('req-42');
+      expect(publisher.correlationIds).toEqual(['req-42']);
+    });
+
+    it('outside a request (background job) the event starts its own chain: its id', async () => {
+      await service().transaction((tx) => tx.publish('order.cancelled', { n: 1 }));
+
+      await relay().drain();
+
+      const [row] = await outbox.find();
+      expect(row.correlationId).toBe(row.id);
+      expect(publisher.correlationIds).toEqual([row.id]);
+    });
   });
 });

@@ -1,3 +1,4 @@
+import { CORRELATION_ID_HEADER, currentCorrelationId } from '@app/common';
 import { HttpService } from '@nestjs/axios';
 import { HttpException, Logger, ServiceUnavailableException } from '@nestjs/common';
 import { isAxiosError, Method } from 'axios';
@@ -25,7 +26,12 @@ export abstract class DownstreamClient {
   ): Promise<T> {
     try {
       const response = await firstValueFrom(
-        this.http.request<T>({ method, url: `${this.baseUrl}${path}`, ...options }),
+        this.http.request<T>({
+          method,
+          url: `${this.baseUrl}${path}`,
+          data: options.data,
+          headers: { ...options.headers, [CORRELATION_ID_HEADER]: currentCorrelationId() },
+        }),
       );
       return response.data;
     } catch (error) {

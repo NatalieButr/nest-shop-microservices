@@ -90,6 +90,10 @@ export class BaseEnv {
   @IsOptional()
   @IsIn(['development', 'production', 'test'])
   NODE_ENV?: string;
+
+  @IsOptional()
+  @IsIn(['text', 'json'])
+  LOG_FORMAT?: string;
 }
 
 /** Services connected to RabbitMQ (publishers via the outbox, consumers via the retry policy). */

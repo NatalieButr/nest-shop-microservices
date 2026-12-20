@@ -34,6 +34,10 @@ export class OutboxMessage {
   @Column({ name: 'published_at', type: 'timestamptz', nullable: true })
   publishedAt: Date | null;
 
+  /** Correlation id of the action that caused the event; published as the AMQP correlationId. */
+  @Column({ name: 'correlation_id', type: 'varchar', length: 64, nullable: true })
+  correlationId: string | null;
+
   @Column({ type: 'integer', default: 0 })
   attempts: number;
 

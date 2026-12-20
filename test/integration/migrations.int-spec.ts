@@ -3,6 +3,7 @@ import { NOTIFICATIONS_DATABASE } from '../../apps/notifications/src/database/da
 import { ORDERS_DATABASE } from '../../apps/orders/src/database/database';
 import { PAYMENTS_DATABASE } from '../../apps/payments/src/database/database';
 import { USERS_DATABASE } from '../../apps/users/src/database/database';
+import { OrderOutboxBySeq1797627243585 } from '../../apps/users/src/database/migrations/1797627243585-OrderOutboxBySeq';
 import { createTestDatabase, TestDatabase } from './support/test-database';
 
 const SERVICES: [string, ServiceDatabase][] = [
@@ -51,7 +52,11 @@ describe('OrderOutboxBySeq migration', () => {
   afterAll(() => db.drop());
 
   it('numbers rows already in the outbox by created_at, and new rows after them', async () => {
-    await db.dataSource.undoLastMigration();
+    // Back to the state before OrderOutboxBySeq (later migrations first).
+    const index = USERS_DATABASE.migrations.indexOf(OrderOutboxBySeq1797627243585);
+    for (let i = USERS_DATABASE.migrations.length - 1; i >= index; i--) {
+      await db.dataSource.undoLastMigration();
+    }
     // Inserted newest first: the physical order is the opposite of created_at.
     for (const [id, minutesAgo] of [
       ['00000000-0000-4000-8000-000000000003', 1],
