@@ -1,6 +1,6 @@
 # Angular build → static files served by nginx, which also proxies /api to the gateway
 # (one origin for the browser: the session cookie works without CORS).
-FROM node:22-alpine AS build
+FROM node:25-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
