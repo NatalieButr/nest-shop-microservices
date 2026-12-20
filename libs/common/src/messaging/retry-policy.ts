@@ -26,12 +26,12 @@ export class NonRetriableError extends Error {
   }
 }
 
-export function getRetryCount(headers: MessagePropertyHeaders | undefined): number {
+function getRetryCount(headers: MessagePropertyHeaders | undefined): number {
   const value = Number(headers?.[RETRY_COUNT_HEADER] ?? 0);
   return Number.isInteger(value) && value > 0 ? value : 0;
 }
 
-export type FailureDecision = { action: 'retry' | 'dead-letter'; retryCount: number };
+type FailureDecision = { action: 'retry' | 'dead-letter'; retryCount: number };
 
 /** Where a failed message goes next. retryCount is the value to write into the header of the copy. */
 export function decideOnFailure(

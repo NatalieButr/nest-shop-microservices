@@ -3,7 +3,7 @@
  * (Gmail/Outlook ignore <style>, flexbox and most modern CSS).
  */
 
-export const COLORS = {
+const COLORS = {
   brand: '#4F46E5',
   text: '#1F2937',
   muted: '#6B7280',

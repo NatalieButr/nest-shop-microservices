@@ -92,6 +92,7 @@ npm run start:orders      # http://localhost:3002/health
 npm run start:payments    # http://localhost:3003/health
 npm run start:notifications  # http://localhost:3004/health
 npm run start:gateway     # http://localhost:3000/api/health
+npm --prefix web start    # http://localhost:4200 (web app, /api proxied to :3000)
 ```
 
 ### Try it

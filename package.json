@@ -5,9 +5,7 @@
   "private": true,
   "license": "MIT",
   "scripts": {
-    "build": "nest build",
     "build:all": "nest build api-gateway && nest build users && nest build orders && nest build payments && nest build notifications",
-    "start:dev": "nest start --watch",
     "start:gateway": "nest start api-gateway --watch",
     "infra:up": "docker compose up -d postgres rabbitmq",
     "infra:down": "docker compose down",

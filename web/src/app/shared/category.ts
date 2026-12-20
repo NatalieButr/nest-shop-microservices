@@ -1,7 +1,7 @@
 import { ProductCategory } from '@api/models';
 import { IconName } from './ui/icon';
 
-export interface CategoryLook {
+interface CategoryLook {
   label: string;
   icon: IconName;
   /** CSS colours: `--color-cat-<token>` (strong) and `--color-cat-<token>-soft` (tokens.scss). */

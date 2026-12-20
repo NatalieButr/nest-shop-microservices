@@ -4,7 +4,7 @@ import { join } from 'path';
 import { validateEnv } from '../config/env-validation';
 
 /** KEY=value lines of .env.example (quotes stripped), as the dotenv loader would read them. */
-export function envExample(): Record<string, string> {
+function envExample(): Record<string, string> {
   const text = readFileSync(join(__dirname, '../../../../.env.example'), 'utf8');
   const entries = text
     .split('\n')

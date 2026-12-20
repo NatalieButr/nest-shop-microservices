@@ -4,7 +4,7 @@ import { AbstractControl, ValidationErrors, ValidatorFn, Validators } from '@ang
  * Stricter than Validators.email, which accepts "natalie@example" (no dot in the domain).
  * The API (class-validator IsEmail) rejects that, so the browser should too.
  */
-export const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** Same rules as RegisterDto on the API: the browser check is for UX, the API check is the real one. */
 export const emailValidators: ValidatorFn[] = [

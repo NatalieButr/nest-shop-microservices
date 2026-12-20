@@ -18,7 +18,7 @@ const isUniqueViolation = (error: unknown): boolean =>
   (error as { code?: string }).code === '23505';
 
 /** A different key from the charge's (orderId): the provider keeps charges and refunds apart. */
-export const refundKey = (orderId: string): string => `refund-${orderId}`;
+const refundKey = (orderId: string): string => `refund-${orderId}`;
 
 type Charge = Pick<Payment, 'orderId' | 'userId' | 'amount'>;
 

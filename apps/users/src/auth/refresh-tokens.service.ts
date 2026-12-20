@@ -14,7 +14,7 @@ const hashOf = (token: string) => createHash('sha256').update(token).digest('hex
  */
 const REUSE_GRACE_MS = 10_000;
 
-export interface RotatedToken {
+interface RotatedToken {
   userId: string;
   refreshToken: string;
 }

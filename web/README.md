@@ -1,59 +1,20 @@
-# ShopWeb
+# Web
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.0.
-
-## Development server
-
-To start a local development server, run:
+Angular storefront for the Nest Shop API: catalog, cart, checkout, orders, sign-in. Standalone and
+zoneless; specs and designs are in [`../specs`](../specs).
 
 ```bash
-ng serve
+npm install
+npm start               # http://localhost:4200, /api proxied to the gateway on :3000 (proxy.conf.json)
+npm test                # unit tests (Vitest)
+npm run lint            # ESLint, incl. layer boundaries (features → core → shared → api)
+npm run format:check
+npm run api:generate    # regenerate src/app/api from ../apps/api-gateway/openapi.json
+npm run e2e             # Playwright against the Docker stack (E2E_WEB_URL, default :8080)
 ```
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+In Docker (`npm run stack:up` in the repository root) nginx serves the built app on :8080 and
+proxies `/api` to the gateway, so the session cookie works without CORS.
 
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
-
-```bash
-ng generate --help
-```
-
-## Building
-
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-Browser e2e with [Playwright](https://playwright.dev/) (`e2e/`) runs against the whole stack, served by nginx:
-
-```bash
-npm --prefix .. run stack:up        # from the repo root: build and start everything
-npx playwright install chromium     # once
-npm run e2e                         # E2E_WEB_URL overrides http://localhost:8080
-```
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+`src/app`: `features/` (lazy routes) → `core/` (app-wide state, auth) → `shared/` (UI, helpers)
+→ `api/` (generated, committed; CI fails on drift). Spec helpers live in `src/testing/`.

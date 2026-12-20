@@ -2,7 +2,7 @@ import { computed, effect, inject, Injectable, signal } from '@angular/core';
 import { ProductView } from '@api/models';
 import { CatalogService } from '../catalog/catalog.service';
 
-export interface CartLine {
+interface CartLine {
   productId: string;
   quantity: number;
 }

@@ -5,8 +5,6 @@ export const QUEUES = {
   NOTIFICATIONS: 'notifications_queue',
 } as const;
 
-export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
-
 /** Topic-exchange binding pattern per consuming queue: which events each service receives. */
 export const QUEUE_BINDINGS = {
   [QUEUES.ORDERS]: 'payment.*',

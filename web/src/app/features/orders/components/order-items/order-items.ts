@@ -5,7 +5,7 @@ import { MoneyPipe } from '@shared/money';
 import { Icon } from '@shared/ui/icon';
 
 /** One order item for display. Cents. */
-export interface OrderLine {
+interface OrderLine {
   productId: string;
   name: string;
   /** null: the product is no longer in the catalog. */

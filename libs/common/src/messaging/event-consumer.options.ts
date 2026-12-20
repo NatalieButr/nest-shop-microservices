@@ -18,7 +18,7 @@ import {
  * Nest asserts the durable queue, the "events" topic exchange, and binds the queue
  * with the pattern from QUEUE_BINDINGS. Replicas of one service share the queue (competing consumers).
  */
-export function eventConsumerOptions(url: string, queue: ConsumerQueue): RmqOptions {
+function eventConsumerOptions(url: string, queue: ConsumerQueue): RmqOptions {
   return {
     transport: Transport.RMQ,
     options: {
@@ -44,7 +44,7 @@ export function eventConsumerOptions(url: string, queue: ConsumerQueue): RmqOpti
  * No x-message-ttl on the queue on purpose: queue arguments are immutable in RabbitMQ, so changing the delay
  * would make the next assertQueue fail with PRECONDITION_FAILED. A fixed per-message delay keeps the queue FIFO.
  */
-export async function assertRetryTopology(url: string, queue: string): Promise<void> {
+async function assertRetryTopology(url: string, queue: string): Promise<void> {
   const connection = await connect(url);
   try {
     const channel = await connection.createChannel();

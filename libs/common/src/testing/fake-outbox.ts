@@ -17,7 +17,7 @@ interface FakeRepository {
 
 const READS = ['find', 'findBy', 'findOne', 'findOneBy'] as const;
 
-export interface StoredEvent {
+interface StoredEvent {
   event: string;
   data: unknown;
 }
