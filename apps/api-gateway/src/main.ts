@@ -2,7 +2,7 @@ import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { configureApp } from './app.setup';
+import { configureApp, isSwaggerEnabled } from './app.setup';
 import {
   buildOpenApiDocument,
   OPENAPI_FLAG,
@@ -23,9 +23,12 @@ async function bootstrap() {
     await app.close();
     return;
   }
-  setupOpenApi(app, openApi);
+  const config = app.get(ConfigService);
+  if (isSwaggerEnabled(config)) {
+    setupOpenApi(app, openApi);
+  }
 
-  const port = app.get(ConfigService).get<number>('GATEWAY_PORT', 3000);
+  const port = config.get<number>('GATEWAY_PORT', 3000);
   await app.listen(port);
   Logger.log(`API Gateway is running on http://localhost:${port}/api`, 'Bootstrap');
 }

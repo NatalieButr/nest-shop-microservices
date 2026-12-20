@@ -145,4 +145,17 @@ describe('Session cookie (gateway over HTTP)', () => {
       expect((await fetch(`${baseUrl}/auth/logout`, { method: 'POST' })).status).toBe(204);
     });
   });
+
+  describe('security headers (helmet)', () => {
+    it('sends CSP, nosniff and frame protection, and hides the framework', async () => {
+      const res = await me();
+
+      expect(res.headers.get('content-security-policy')).toContain("default-src 'self'");
+      expect(res.headers.get('content-security-policy')).toContain("frame-ancestors 'self'");
+      expect(res.headers.get('content-security-policy')).not.toContain('upgrade-insecure-requests');
+      expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+      expect(res.headers.get('x-frame-options')).toBe('SAMEORIGIN');
+      expect(res.headers.get('x-powered-by')).toBeNull();
+    });
+  });
 });

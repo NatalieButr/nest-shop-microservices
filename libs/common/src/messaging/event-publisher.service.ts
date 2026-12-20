@@ -2,7 +2,7 @@ import { Injectable, Logger, OnModuleDestroy, OnModuleInit } from '@nestjs/commo
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import { AmqpConnectionManager, ChannelWrapper, connect } from 'amqp-connection-manager';
-import type { ConfirmChannel } from 'amqplib';
+import type { ConfirmChannel, Options } from 'amqplib';
 import { EVENTS_EXCHANGE, EventName } from '../constants/events';
 
 /**
@@ -15,6 +15,8 @@ export class EventPublisher implements OnModuleInit, OnModuleDestroy {
   private readonly logger = new Logger(EventPublisher.name);
   private connection: AmqpConnectionManager;
   private channel: ChannelWrapper;
+  /** Raw bytes (no JSON encoding), for copying consumed messages to retry/DLQ queues. */
+  private rawChannel: ChannelWrapper;
 
   constructor(private readonly config: ConfigService) {}
 
@@ -30,6 +32,7 @@ export class EventPublisher implements OnModuleInit, OnModuleDestroy {
       setup: (channel: ConfirmChannel) =>
         channel.assertExchange(EVENTS_EXCHANGE, 'topic', { durable: true }),
     });
+    this.rawChannel = this.connection.createChannel({ name: 'requeue' });
   }
 
   /**
@@ -53,6 +56,14 @@ export class EventPublisher implements OnModuleInit, OnModuleDestroy {
     this.logger.log(`Published ${event} (${eventId})`);
   }
 
+  /**
+   * Puts a copy of a consumed message into a queue (retry/DLQ). Resolves only after the broker
+   * confirms it, so the caller may ack the original only then.
+   */
+  async sendToQueue(queue: string, content: Buffer, options: Options.Publish): Promise<void> {
+    await this.rawChannel.sendToQueue(queue, content, { ...options, timeout: 5000 });
+  }
+
   /** Used by the readiness check: amqp-connection-manager reconnects on its own, this says if it is up now. */
   isConnected(): boolean {
     return this.connection?.isConnected() ?? false;
@@ -65,6 +76,7 @@ export class EventPublisher implements OnModuleInit, OnModuleDestroy {
 
   async onModuleDestroy() {
     await this.channel?.close();
+    await this.rawChannel?.close();
     await this.connection?.close();
   }
 }

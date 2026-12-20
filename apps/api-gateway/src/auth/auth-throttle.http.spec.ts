@@ -1,10 +1,10 @@
 import { INestApplication } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
+import { ConfigModule, ConfigService } from '@nestjs/config';
 import { Test } from '@nestjs/testing';
 import { ThrottlerModule } from '@nestjs/throttler';
 import { Server } from 'http';
 import { AddressInfo } from 'net';
-import { configureApp, parseTrustProxy } from '../app.setup';
+import { configureApp, isSwaggerEnabled, parseTrustProxy } from '../app.setup';
 import { UsersClient } from '../users/users.client';
 import { TOO_MANY_ATTEMPTS } from './auth-throttle';
 import { AuthController } from './auth.controller';
@@ -144,4 +144,15 @@ describe('parseTrustProxy', () => {
   ])('%p → %p', (value, expected) => {
     expect(parseTrustProxy(value)).toBe(expected);
   });
+});
+
+describe('isSwaggerEnabled', () => {
+  const enabled = (env: Record<string, string>) => isSwaggerEnabled(new ConfigService(env));
+
+  it('is on in development', () => expect(enabled({})).toBe(true));
+  it('is off in production', () => expect(enabled({ NODE_ENV: 'production' })).toBe(false));
+  it('SWAGGER_ENABLED=true turns it on in production', () =>
+    expect(enabled({ NODE_ENV: 'production', SWAGGER_ENABLED: 'true' })).toBe(true));
+  it('SWAGGER_ENABLED=false turns it off in development', () =>
+    expect(enabled({ SWAGGER_ENABLED: 'false' })).toBe(false));
 });

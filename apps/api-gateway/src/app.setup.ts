@@ -2,6 +2,7 @@ import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as cookieParser from 'cookie-parser';
 import type { Application } from 'express';
+import helmet from 'helmet';
 
 /** HTTP setup shared by main.ts and HTTP-level tests. */
 export function configureApp(app: INestApplication): void {
@@ -13,6 +14,9 @@ export function configureApp(app: INestApplication): void {
   if (trustProxy !== undefined) {
     (app.getHttpAdapter().getInstance() as Application).set('trust proxy', trustProxy);
   }
+  // Security headers (CSP, nosniff, frame-ancestors, ...). No TLS here yet: keep CSP from upgrading
+  // Swagger UI's assets to https, or they fail over plain http.
+  app.use(helmet({ contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } } }));
   app.use(cookieParser());
   app.useGlobalPipes(
     new ValidationPipe({
@@ -28,6 +32,13 @@ export function configureApp(app: INestApplication): void {
   if (corsOrigins) {
     app.enableCors({ origin: corsOrigins.split(',').map((origin) => origin.trim()) });
   }
+}
+
+/** Swagger UI and the JSON contract: on by default, off in production unless SWAGGER_ENABLED=true. */
+export function isSwaggerEnabled(config: ConfigService): boolean {
+  const flag = config.get<string>('SWAGGER_ENABLED', '');
+  if (flag) return flag === 'true';
+  return config.get<string>('NODE_ENV') !== 'production';
 }
 
 /** Express `trust proxy`: empty = off, `true`/`false`, a hop count, or addresses/ranges (`uniquelocal`). */

@@ -5,6 +5,7 @@ import { connect } from 'amqplib';
 import { ConsumerQueue, QUEUE_BINDINGS } from '../constants/queues';
 import { EVENTS_EXCHANGE } from '../constants/events';
 import { EventAckInterceptor } from './event-ack.interceptor';
+import { EventPublisher } from './event-publisher.service';
 import {
   deadLetterQueueName,
   DEFAULT_RETRY_OPTIONS,
@@ -81,6 +82,11 @@ export async function connectEventConsumer(
 
   await assertRetryTopology(url, queue);
 
-  app.useGlobalInterceptors(new EventAckInterceptor(queue, options));
+  const publisher = app.get(EventPublisher);
+  app.useGlobalInterceptors(
+    new EventAckInterceptor(queue, options, (target, content, copy) =>
+      publisher.sendToQueue(target, content, copy),
+    ),
+  );
   app.connectMicroservice(eventConsumerOptions(url, queue), { inheritAppConfig: true });
 }

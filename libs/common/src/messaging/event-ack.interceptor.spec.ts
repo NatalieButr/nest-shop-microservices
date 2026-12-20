@@ -42,8 +42,9 @@ describe('decideOnFailure', () => {
 });
 
 describe('EventAckInterceptor', () => {
-  const interceptor = new EventAckInterceptor('orders_queue', OPTIONS);
-  let channel: { ack: jest.Mock; sendToQueue: jest.Mock };
+  let requeue: jest.Mock<Promise<void>, [string, Buffer, object]>;
+  let interceptor: EventAckInterceptor;
+  let channel: { ack: jest.Mock; nack: jest.Mock };
   const message = {
     content: Buffer.from('{"pattern":"payment.succeeded","data":{}}'),
     properties: {
@@ -65,7 +66,9 @@ describe('EventAckInterceptor', () => {
     lastValueFrom(interceptor.intercept(rpcContext(msg), { handle: handler }));
 
   beforeEach(() => {
-    channel = { ack: jest.fn(), sendToQueue: jest.fn() };
+    channel = { ack: jest.fn(), nack: jest.fn() };
+    requeue = jest.fn().mockResolvedValue(undefined);
+    interceptor = new EventAckInterceptor('orders_queue', OPTIONS, requeue);
   });
 
   it('acks once when the handler succeeds', async () => {
@@ -73,13 +76,13 @@ describe('EventAckInterceptor', () => {
 
     expect(channel.ack).toHaveBeenCalledTimes(1);
     expect(channel.ack).toHaveBeenCalledWith(message);
-    expect(channel.sendToQueue).not.toHaveBeenCalled();
+    expect(requeue).not.toHaveBeenCalled();
   });
 
   it('on failure: copies the message to the retry queue with an incremented counter, then acks', async () => {
     await run(() => throwError(() => new Error('db is down')));
 
-    expect(channel.sendToQueue).toHaveBeenCalledWith(
+    expect(requeue).toHaveBeenCalledWith(
       'orders_queue.retry',
       message.content,
       expect.objectContaining({
@@ -100,12 +103,30 @@ describe('EventAckInterceptor', () => {
 
     await run(() => throwError(() => new Error('still down')), exhausted);
 
-    expect(channel.sendToQueue).toHaveBeenCalledWith(
-      'orders_queue.dlq',
-      message.content,
-      expect.anything(),
-    );
+    expect(requeue).toHaveBeenCalledWith('orders_queue.dlq', message.content, expect.anything());
     expect(channel.ack).toHaveBeenCalledTimes(1);
+  });
+
+  it('acks the original only after the broker confirmed the copy', async () => {
+    let confirm!: () => void;
+    requeue.mockReturnValue(new Promise<void>((resolve) => (confirm = resolve)));
+
+    const done = run(() => throwError(() => new Error('db is down')));
+    await new Promise(setImmediate);
+    expect(channel.ack).not.toHaveBeenCalled();
+
+    confirm();
+    await done;
+    expect(channel.ack).toHaveBeenCalledWith(message);
+  });
+
+  it('copy not confirmed (broker down): nacks with requeue, the message is redelivered, not lost', async () => {
+    requeue.mockRejectedValue(new Error('timeout'));
+
+    await expect(run(() => throwError(() => new Error('db is down')))).resolves.toBeUndefined();
+
+    expect(channel.nack).toHaveBeenCalledWith(message, false, true);
+    expect(channel.ack).not.toHaveBeenCalled();
   });
 
   it('does not let the error escape (the consumer keeps running)', async () => {

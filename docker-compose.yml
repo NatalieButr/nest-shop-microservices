@@ -167,6 +167,8 @@ services:
       # e2e suites sign up many users from one address: run them with AUTH_THROTTLE_LIMIT=1000.
       AUTH_THROTTLE_LIMIT: ${AUTH_THROTTLE_LIMIT:-10}
       AUTH_THROTTLE_TTL_MS: ${AUTH_THROTTLE_TTL_MS:-60000}
+      # Demo stack: Swagger UI stays on despite NODE_ENV=production. A real deployment: false.
+      SWAGGER_ENABLED: ${SWAGGER_ENABLED:-true}
     depends_on:
       users:
         condition: service_healthy

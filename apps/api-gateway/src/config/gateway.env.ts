@@ -39,4 +39,8 @@ export class GatewayEnv extends BaseEnv {
 
   @EnvPositiveInt()
   AUTH_THROTTLE_TTL_MS?: number;
+
+  /** Swagger UI at /api/docs; default: on, except NODE_ENV=production. */
+  @EnvFlag()
+  SWAGGER_ENABLED?: string;
 }

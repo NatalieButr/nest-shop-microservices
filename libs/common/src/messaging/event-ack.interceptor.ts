@@ -1,7 +1,7 @@
 import { CallHandler, ExecutionContext, Logger, NestInterceptor } from '@nestjs/common';
 import { RmqContext } from '@nestjs/microservices';
-import type { Channel, Message } from 'amqplib';
-import { catchError, defaultIfEmpty, Observable, of, takeLast, tap } from 'rxjs';
+import type { Channel, Message, Options } from 'amqplib';
+import { catchError, defaultIfEmpty, from, Observable, takeLast, tap } from 'rxjs';
 import {
   deadLetterQueueName,
   decideOnFailure,
@@ -11,13 +11,21 @@ import {
   retryQueueName,
 } from './retry-policy';
 
+/** Publishes a copy with publisher confirms: resolves once the broker has stored it. */
+export type RequeueSender = (
+  queue: string,
+  content: Buffer,
+  options: Options.Publish,
+) => Promise<void>;
+
 /**
  * Manual acknowledgement for event handlers (queue consumed with noAck: false):
  * - handler succeeded → ack;
  * - handler failed → publish a copy to <queue>.retry (comes back after a delay) or, when retries
- *   are exhausted, to <queue>.dlq; then ack the original.
+ *   are exhausted, to <queue>.dlq; ack the original only after the broker confirmed the copy.
+ *   No confirm (broker down, timeout) → nack with requeue: the original is redelivered, never lost.
  *
- * Copy + ack is not atomic: a crash in between redelivers the original, so a handler may run twice.
+ * Copy + ack is not atomic: a crash in between leaves both, so a handler may run twice.
  * That is why handlers must be idempotent (step 6b).
  */
 export class EventAckInterceptor implements NestInterceptor {
@@ -26,6 +34,7 @@ export class EventAckInterceptor implements NestInterceptor {
   constructor(
     private readonly queue: string,
     private readonly options: RetryOptions,
+    private readonly requeue: RequeueSender,
   ) {}
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
@@ -42,20 +51,22 @@ export class EventAckInterceptor implements NestInterceptor {
       takeLast(1),
       defaultIfEmpty(undefined),
       tap(() => channel.ack(message)),
-      catchError((error: unknown) => {
-        this.handleFailure(channel, message, pattern, error);
-        return of(undefined);
-      }),
+      catchError((error: unknown) => from(this.handleFailure(channel, message, pattern, error))),
     );
   }
 
-  private handleFailure(channel: Channel, message: Message, pattern: string, error: unknown) {
+  private async handleFailure(
+    channel: Channel,
+    message: Message,
+    pattern: string,
+    error: unknown,
+  ): Promise<undefined> {
     const reason = error instanceof Error ? error.message : String(error);
     const { action, retryCount } = decideOnFailure(message.properties.headers, error, this.options);
     const target =
       action === 'retry' ? retryQueueName(this.queue) : deadLetterQueueName(this.queue);
 
-    channel.sendToQueue(target, message.content, {
+    const copy: Options.Publish = {
       persistent: true,
       // amqplib types these properties as any.
       contentType: message.properties.contentType as string | undefined,
@@ -69,7 +80,16 @@ export class EventAckInterceptor implements NestInterceptor {
         [RETRY_COUNT_HEADER]: retryCount,
         [LAST_ERROR_HEADER]: reason.slice(0, 500),
       },
-    });
+    };
+    try {
+      await this.requeue(target, message.content, copy);
+    } catch (requeueError) {
+      channel.nack(message, false, true);
+      this.logger.error(
+        `${pattern} failed and could not be moved to ${target}, redelivering: ${String(requeueError)}`,
+      );
+      return undefined;
+    }
     channel.ack(message);
 
     if (action === 'retry') {
@@ -79,5 +99,6 @@ export class EventAckInterceptor implements NestInterceptor {
     } else {
       this.logger.error(`${pattern} moved to ${target} after ${retryCount} attempt(s): ${reason}`);
     }
+    return undefined;
   }
 }
