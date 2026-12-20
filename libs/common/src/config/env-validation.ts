@@ -3,6 +3,7 @@ import { plainToInstance } from 'class-transformer';
 import {
   IsIn,
   IsInt,
+  IsIP,
   IsOptional,
   IsString,
   IsUrl,
@@ -94,6 +95,11 @@ export class BaseEnv {
   @IsOptional()
   @IsIn(['text', 'json'])
   LOG_FORMAT?: string;
+
+  /** Listen address; unset = 127.0.0.1. */
+  @IsOptional()
+  @IsIP()
+  LISTEN_ADDRESS?: string;
 }
 
 /** Services connected to RabbitMQ (publishers via the outbox, consumers via the retry policy). */

@@ -1,4 +1,4 @@
-import { AppLogger } from '@app/common';
+import { AppLogger, listenHost } from '@app/common';
 import { Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
@@ -30,7 +30,7 @@ async function bootstrap() {
   }
 
   const port = config.get<number>('GATEWAY_PORT', 3000);
-  await app.listen(port);
+  await app.listen(port, listenHost(config));
   Logger.log(`API Gateway is running on http://localhost:${port}/api`, 'Bootstrap');
 }
 

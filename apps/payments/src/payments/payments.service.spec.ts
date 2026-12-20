@@ -112,6 +112,7 @@ function matches(row: Payment, where: Where): boolean {
     const actual = row[key as keyof Payment];
     if (!(expected instanceof FindOperator)) return actual === expected;
     if (expected.type === 'lessThan') return (actual as Date) < (expected.value as Date);
+    if (expected.type === 'isNull') return actual == null;
     if (expected.type === 'not' && expected.child?.type === 'isNull') return actual != null;
     throw new Error(`InMemoryPayments: unsupported operator ${expected.type}`);
   });
@@ -389,16 +390,18 @@ describe('PaymentsService', () => {
       expect(new Date(payload.occurredAt).toISOString()).toBe(payload.occurredAt);
     });
 
-    it('keeps the payment SUCCEEDED when the event cannot be stored, so the retry refunds again (same key)', async () => {
+    it('keeps the payment SUCCEEDED and owed when the event cannot be stored; the reconciler refunds again (same key)', async () => {
       payments.seed({ status: PaymentStatus.SUCCEEDED });
       outbox.failNextPublish();
 
-      await expect(service.refundCancelledOrder(ORDER_CANCELLED)).rejects.toThrow(
-        'outbox insert failed',
-      );
-      expect(payments.rows[0]).toMatchObject({ status: PaymentStatus.SUCCEEDED, refundId: null });
-
       await service.refundCancelledOrder(ORDER_CANCELLED);
+      expect(payments.rows[0]).toMatchObject({
+        status: PaymentStatus.SUCCEEDED,
+        refundId: null,
+        cancelReason: ORDER_CANCELLED.reason,
+      });
+
+      await service.reconcile(new Date(0), 10);
       expect(gateway.refund.mock.calls.map(([, , key]) => key)).toEqual([
         `refund-${ORDER_CANCELLED.orderId}`,
         `refund-${ORDER_CANCELLED.orderId}`,
@@ -406,15 +409,30 @@ describe('PaymentsService', () => {
       expect(outbox.storedEvents(EVENTS.PAYMENT_REFUNDED)).toHaveLength(1);
     });
 
-    it('leaves the payment SUCCEEDED when the provider is unreachable (retried later)', async () => {
+    it('provider unreachable: records the debt for the reconciler and acks (no retries into the DLQ)', async () => {
       payments.seed({ status: PaymentStatus.SUCCEEDED });
       gateway.refund.mockRejectedValueOnce(new Error('provider timeout'));
 
-      await expect(service.refundCancelledOrder(ORDER_CANCELLED)).rejects.toThrow(
-        'provider timeout',
-      );
-      expect(payments.rows[0].status).toBe(PaymentStatus.SUCCEEDED);
+      await service.refundCancelledOrder(ORDER_CANCELLED);
+
+      expect(payments.rows[0]).toMatchObject({
+        status: PaymentStatus.SUCCEEDED,
+        cancelReason: ORDER_CANCELLED.reason,
+      });
       expect(outbox.stored).toEqual([]);
+    });
+
+    it('records the debt before calling the provider', async () => {
+      payments.seed({ status: PaymentStatus.SUCCEEDED });
+      gateway.refund.mockImplementationOnce(async () => {
+        expect(payments.rows[0].cancelReason).toBe(ORDER_CANCELLED.reason);
+        return { refundId: 'mock_re_1' };
+      });
+
+      await service.refundCancelledOrder(ORDER_CANCELLED);
+
+      expect(gateway.refund).toHaveBeenCalledTimes(1);
+      expect(payments.rows[0].status).toBe(PaymentStatus.REFUNDED);
     });
 
     it.each([PaymentStatus.REFUNDED, PaymentStatus.FAILED, PaymentStatus.CANCELLED])(

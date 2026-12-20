@@ -8,6 +8,7 @@ import {
   Post,
   Req,
   Res,
+  HttpException,
   UnauthorizedException,
 } from '@nestjs/common';
 import {
@@ -86,6 +87,12 @@ export class AuthController {
     type: ApiErrorResponse,
     description: 'No, unknown, expired or already used refresh token: sign in again',
   })
+  @ApiConflictResponse({
+    type: ApiErrorResponse,
+    description:
+      'A parallel request (another tab) renewed the session a moment ago: the cookies it set are ' +
+      'valid, repeat the original call',
+  })
   async refresh(
     @Req() req: Request,
     @Res({ passthrough: true }) res: Response,
@@ -98,7 +105,10 @@ export class AuthController {
       return { accessToken: tokens.accessToken };
     } catch (error) {
       // A dead refresh token stays dead: drop the cookies so the browser stops sending them.
-      this.session.clear(res);
+      // Only then: on 409 another tab has just set fresh ones, on 503 the session may be fine.
+      if (error instanceof HttpException && error.getStatus() === 401) {
+        this.session.clear(res);
+      }
       throw error;
     }
   }

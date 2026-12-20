@@ -187,6 +187,16 @@
                 }
               }
             }
+          },
+          "409": {
+            "description": "A parallel request (another tab) renewed the session a moment ago: the cookies it set are valid, repeat the original call",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApiErrorResponse"
+                }
+              }
+            }
           }
         },
         "summary": "Renew the session from the refresh cookie: new access token, new refresh token (the old one stops\nworking). Browsers call it when the access token has expired (a 401).",

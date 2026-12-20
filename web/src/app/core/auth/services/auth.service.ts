@@ -6,6 +6,15 @@ import { LoginDto, PublicUser, RegisterDto } from '@api/models';
 import { sessionCheck } from './session-check';
 
 /**
+ * Outcome of renewing the session:
+ * - renewed: fresh cookies are set (by this call, or by another tab a moment ago: 409);
+ * - expired: the session is over (401), sign in again;
+ * - unavailable: the API failed (5xx, network); the session may be fine, so don't sign out.
+ */
+export type RefreshResult =
+  { status: 'renewed' } | { status: 'expired' } | { status: 'unavailable'; error: unknown };
+
+/**
  * Who is signed in (specs/001-auth, plan "State"). The session itself is two httpOnly cookies:
  * a short-lived access token and a refresh token; the app only knows the user from GET /api/users/me.
  *
@@ -15,7 +24,7 @@ import { sessionCheck } from './session-check';
 export class AuthService {
   private readonly _api = inject(Api);
   private readonly _currentUser = signal<PublicUser | null | undefined>(undefined);
-  private _refreshing: Promise<boolean> | null = null;
+  private _refreshing: Promise<RefreshResult> | null = null;
 
   readonly user: Signal<PublicUser | null | undefined> = this._currentUser.asReadonly();
   readonly isSignedIn = computed(() => !!this.user());
@@ -54,14 +63,20 @@ export class AuthService {
 
   /**
    * Renews the session from the refresh cookie (the access token expired). Calls made at the same
-   * time share one request: the refresh token is single-use. Never rejects: false = sign in again.
+   * time share one request: the refresh token is single-use. Never rejects.
    */
-  refresh(): Promise<boolean> {
+  refresh(): Promise<RefreshResult> {
     this._refreshing ??= this._api
       .invoke(authRefresh, {}, sessionCheck())
       .then(
-        () => true,
-        () => false,
+        (): RefreshResult => ({ status: 'renewed' }),
+        (error: unknown): RefreshResult => {
+          const status = error instanceof HttpErrorResponse ? error.status : 0;
+          // 409: another tab refreshed with the same cookie a moment ago; its new cookies are ours too.
+          if (status === 409) return { status: 'renewed' };
+          if (status === 401) return { status: 'expired' };
+          return { status: 'unavailable', error };
+        },
       )
       .finally(() => (this._refreshing = null));
     return this._refreshing;
@@ -72,7 +87,11 @@ export class AuthService {
     try {
       return await this._api.invoke(usersMe, {}, sessionCheck());
     } catch (error) {
-      if (error instanceof HttpErrorResponse && error.status === 401 && (await this.refresh())) {
+      if (
+        error instanceof HttpErrorResponse &&
+        error.status === 401 &&
+        (await this.refresh()).status === 'renewed'
+      ) {
         return this._api.invoke(usersMe, {}, sessionCheck());
       }
       throw error;

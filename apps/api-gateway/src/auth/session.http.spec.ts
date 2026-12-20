@@ -1,4 +1,4 @@
-import { HttpException, INestApplication } from '@nestjs/common';
+import { HttpException, INestApplication, ServiceUnavailableException } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { JwtModule, JwtService } from '@nestjs/jwt';
 import { Test } from '@nestjs/testing';
@@ -172,6 +172,25 @@ describe('Session cookie (gateway over HTTP)', () => {
       expect(res.status).toBe(401);
       expect(sessionCookieOf(res)).toMatch(/Expires=Thu, 01 Jan 1970/i);
       expect(refreshCookieOf(res)).toMatch(/Expires=Thu, 01 Jan 1970/i);
+    });
+
+    // Two tabs refreshed with the same cookie: the other one has just set fresh cookies.
+    it('409 (refreshed by a parallel request): passes it on and keeps the cookies', async () => {
+      usersClient.refresh.mockRejectedValue(new HttpException('Already refreshed', 409));
+
+      const res = await post('/auth/refresh', `${REFRESH_COOKIE}=refresh-1`);
+
+      expect(res.status).toBe(409);
+      expect(res.headers.get('set-cookie')).toBeNull();
+    });
+
+    it('users-service down: 503 and the cookies are kept (the session may be fine)', async () => {
+      usersClient.refresh.mockRejectedValue(new ServiceUnavailableException());
+
+      const res = await post('/auth/refresh', `${REFRESH_COOKIE}=refresh-1`);
+
+      expect(res.status).toBe(503);
+      expect(res.headers.get('set-cookie')).toBeNull();
     });
   });
 

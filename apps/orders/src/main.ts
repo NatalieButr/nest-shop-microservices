@@ -2,6 +2,7 @@ import {
   AppLogger,
   connectEventConsumer,
   correlationIdMiddleware,
+  listenHost,
   MIGRATE_FLAG,
   QUEUES,
   runMigrations,
@@ -32,7 +33,7 @@ async function bootstrap() {
   await app.startAllMicroservices();
 
   const port = config.get<number>('ORDERS_PORT', 3002);
-  await app.listen(port);
+  await app.listen(port, listenHost(config));
   Logger.log(`orders-service is running on http://localhost:${port}`, 'Bootstrap');
 }
 

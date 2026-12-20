@@ -8,3 +8,12 @@ export function readPositiveInt(config: ConfigService, key: string, fallback: nu
   }
   return value;
 }
+
+/**
+ * Address the HTTP server listens on: LISTEN_ADDRESS, or loopback. Services trust x-user-id from the
+ * gateway, so outside Docker they must not be reachable from the network; compose sets 0.0.0.0
+ * (the ports are not published there).
+ */
+export function listenHost(config: ConfigService): string {
+  return config.get<string>('LISTEN_ADDRESS') || '127.0.0.1';
+}

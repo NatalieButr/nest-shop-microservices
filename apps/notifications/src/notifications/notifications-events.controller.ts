@@ -17,8 +17,11 @@ export class NotificationsEventsController {
   constructor(private readonly notifications: NotificationsService) {}
 
   @EventPattern(EVENTS.USER_REGISTERED)
-  onUserRegistered(@Payload() event: UserRegisteredEvent): Promise<void> {
-    return this.notifications.onUserRegistered(event);
+  onUserRegistered(
+    @Payload() event: UserRegisteredEvent,
+    @EventId() eventId: string,
+  ): Promise<void> {
+    return this.notifications.onUserRegistered(event, eventId);
   }
 
   @EventPattern(EVENTS.ORDER_CREATED)

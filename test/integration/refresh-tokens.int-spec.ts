@@ -1,4 +1,4 @@
-import { UnauthorizedException } from '@nestjs/common';
+import { ConflictException, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { randomUUID } from 'crypto';
 import { RefreshTokenCleaner } from '../../apps/users/src/auth/refresh-token.cleaner';
@@ -72,12 +72,15 @@ describe('RefreshTokensService (PostgreSQL)', () => {
     await expect(service.rotate(second)).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it('two refreshes with the same token at once: one wins, the session survives', async () => {
+  it('two refreshes with the same token at once: one wins, the other gets 409, the session survives', async () => {
     const first = await service.issue(userId);
 
     const results = await Promise.allSettled([service.rotate(first), service.rotate(first)]);
 
     expect(results.map((result) => result.status).sort()).toEqual(['fulfilled', 'rejected']);
+    const loser = results.find((result) => result.status === 'rejected')!;
+    // Not 401: the gateway would clear the cookies the winner has just set.
+    expect(loser.reason).toBeInstanceOf(ConflictException);
     const winner = results.find((result) => result.status === 'fulfilled')!;
     await expect(service.rotate(winner.value.refreshToken)).resolves.toMatchObject({ userId });
   });

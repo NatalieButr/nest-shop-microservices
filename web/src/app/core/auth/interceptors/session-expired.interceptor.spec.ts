@@ -10,7 +10,7 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
-import { AuthService } from '../services/auth.service';
+import { AuthService, RefreshResult } from '../services/auth.service';
 import { SESSION_CHECK } from '../services/session-check';
 import { sessionExpiredInterceptor } from './session-expired.interceptor';
 
@@ -23,13 +23,13 @@ describe('sessionExpiredInterceptor', () => {
   const auth = {
     isSignedIn,
     clearSession: vi.fn(() => isSignedIn.set(false)),
-    refresh: vi.fn<() => Promise<boolean>>(),
+    refresh: vi.fn<() => Promise<RefreshResult>>(),
   };
 
   beforeEach(() => {
     isSignedIn.set(true);
     auth.clearSession.mockClear();
-    auth.refresh.mockReset().mockResolvedValue(false);
+    auth.refresh.mockReset().mockResolvedValue({ status: 'expired' });
     TestBed.configureTestingModule({
       providers: [
         provideHttpClient(withInterceptors([sessionExpiredInterceptor])),
@@ -67,7 +67,7 @@ describe('sessionExpiredInterceptor', () => {
   });
 
   it('renews the session on 401 and repeats the call once: the caller never sees the 401', async () => {
-    auth.refresh.mockResolvedValue(true);
+    auth.refresh.mockResolvedValue({ status: 'renewed' });
 
     const done = firstValueFrom(http.get('/api/orders'));
     backend.expectOne('/api/orders').flush(null, { status: 401, statusText: 'Unauthorized' });
@@ -78,7 +78,7 @@ describe('sessionExpiredInterceptor', () => {
   });
 
   it('does not refresh again when the repeated call is also 401', async () => {
-    auth.refresh.mockResolvedValue(true);
+    auth.refresh.mockResolvedValue({ status: 'renewed' });
 
     const done = firstValueFrom(http.get('/api/orders')).catch((e: unknown) => e);
     backend.expectOne('/api/orders').flush(null, { status: 401, statusText: 'Unauthorized' });
@@ -89,6 +89,17 @@ describe('sessionExpiredInterceptor', () => {
 
     expect(((await done) as HttpErrorResponse).status).toBe(401);
     expect(auth.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('API down while renewing: the caller gets that error and the user stays signed in', async () => {
+    const outage = new HttpErrorResponse({ status: 503, statusText: 'Service Unavailable' });
+    auth.refresh.mockResolvedValue({ status: 'unavailable', error: outage });
+
+    const error = await failWith(401);
+
+    expect(error).toBe(outage);
+    expect(auth.clearSession).not.toHaveBeenCalled();
+    expect(router.navigate).not.toHaveBeenCalled();
   });
 
   it('does not try to refresh for a visitor who is not signed in', async () => {

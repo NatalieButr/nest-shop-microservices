@@ -1,15 +1,16 @@
 import { readPositiveInt } from '@app/common';
-import { Injectable, Logger, UnauthorizedException } from '@nestjs/common';
+import { ConflictException, Injectable, Logger, UnauthorizedException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { createHash, randomBytes, randomUUID } from 'crypto';
-import { DataSource, EntityManager, IsNull } from 'typeorm';
+import { DataSource, EntityManager, IsNull, MoreThan } from 'typeorm';
 import { RefreshToken } from './refresh-token.entity';
 
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
 
 /**
  * A revoked token seen again within this window is a race (two tabs refreshing with the same
- * cookie at once), not a theft: answer 401 without revoking the session.
+ * cookie at once), not a theft: answer 409 without revoking the session. Not 401: the gateway
+ * clears the cookies on 401, and the other tab has just set fresh ones.
  */
 const REUSE_GRACE_MS = 10_000;
 
@@ -21,6 +22,7 @@ export interface RotatedToken {
 type RotateOutcome =
   | { kind: 'rotated'; rotated: RotatedToken }
   | { kind: 'reused'; token: RefreshToken }
+  | { kind: 'raced' }
   | { kind: 'rejected' };
 
 @Injectable()
@@ -53,7 +55,10 @@ export class RefreshTokensService {
     return token;
   }
 
-  /** Exchanges a valid token for the next one of the same session. Every failure is a plain 401. */
+  /**
+   * Exchanges a valid token for the next one of the same session. Every failure is a plain 401,
+   * except a token rotated a moment ago by a parallel request: 409, the session is fine.
+   */
   async rotate(token: string): Promise<RotatedToken> {
     const outcome = await this.dataSource.transaction(async (manager): Promise<RotateOutcome> => {
       const current = await manager.findOne(RefreshToken, {
@@ -64,7 +69,13 @@ export class RefreshTokensService {
       if (!current) return { kind: 'rejected' };
 
       if (current.revokedAt) {
-        if (Date.now() - current.revokedAt.getTime() < REUSE_GRACE_MS) return { kind: 'rejected' };
+        if (Date.now() - current.revokedAt.getTime() < REUSE_GRACE_MS) {
+          // Rotated a moment ago: the session goes on in its successor. Revoked by logout or a
+          // theft: no live token is left, the session is over.
+          return (await this.hasLiveToken(current.familyId, manager))
+            ? { kind: 'raced' }
+            : { kind: 'rejected' };
+        }
         // An old token came back: someone kept a copy. End the session everywhere.
         // Committed before the 401 (a throw here would roll the revocation back).
         await this.revokeFamily(current.familyId, manager);
@@ -78,6 +89,9 @@ export class RefreshTokensService {
     });
 
     if (outcome.kind === 'rotated') return outcome.rotated;
+    if (outcome.kind === 'raced') {
+      throw new ConflictException('Session already refreshed by a parallel request');
+    }
     if (outcome.kind === 'reused') {
       this.logger.warn(
         `Refresh token reuse for user ${outcome.token.userId}: session ${outcome.token.familyId} revoked`,
@@ -92,6 +106,12 @@ export class RefreshTokensService {
       tokenHash: hashOf(token),
     });
     if (current) await this.revokeFamily(current.familyId);
+  }
+
+  private hasLiveToken(familyId: string, manager: EntityManager): Promise<boolean> {
+    return manager.exists(RefreshToken, {
+      where: { familyId, revokedAt: IsNull(), expiresAt: MoreThan(new Date()) },
+    });
   }
 
   private async revokeFamily(familyId: string, manager = this.dataSource.manager): Promise<void> {

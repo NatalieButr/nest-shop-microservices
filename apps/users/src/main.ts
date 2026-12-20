@@ -1,4 +1,10 @@
-import { AppLogger, correlationIdMiddleware, MIGRATE_FLAG, runMigrations } from '@app/common';
+import {
+  AppLogger,
+  correlationIdMiddleware,
+  listenHost,
+  MIGRATE_FLAG,
+  runMigrations,
+} from '@app/common';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
@@ -19,8 +25,9 @@ async function bootstrap() {
   app.use(correlationIdMiddleware);
   app.enableShutdownHooks();
 
-  const port = app.get(ConfigService).get<number>('USERS_PORT', 3001);
-  await app.listen(port);
+  const config = app.get(ConfigService);
+  const port = config.get<number>('USERS_PORT', 3001);
+  await app.listen(port, listenHost(config));
   Logger.log(`users-service is running on http://localhost:${port}`, 'Bootstrap');
 }
 

@@ -114,13 +114,27 @@ class InMemoryContacts {
   }
 }
 
-/** Same contract as IdempotencyService.runOnce: the marker is kept only if the work succeeds (transaction). */
+/**
+ * Same contract as IdempotencyService.runOnce: the marker and the work's writes are kept only if
+ * the work succeeds (one transaction). The manager writes contacts, rolled back on a throw.
+ */
 class InMemoryIdempotency {
   processed = new Set<string>();
 
+  constructor(private readonly contacts: InMemoryContacts) {}
+
   runOnce = jest.fn(async (eventId: string, work: (manager: unknown) => Promise<void>) => {
     if (this.processed.has(eventId)) return false;
-    await work({});
+    const before = new Map(this.contacts.rows);
+    const manager = {
+      upsert: (_entity: unknown, data: Partial<UserContact>) => this.contacts.upsert(data),
+    };
+    try {
+      await work(manager);
+    } catch (error) {
+      this.contacts.rows = before;
+      throw error;
+    }
     this.processed.add(eventId);
     return true;
   });
@@ -135,7 +149,7 @@ describe('NotificationsService', () => {
   beforeEach(() => {
     contacts = new InMemoryContacts();
     mailer = { send: jest.fn().mockResolvedValue(undefined) };
-    idempotency = new InMemoryIdempotency();
+    idempotency = new InMemoryIdempotency(contacts);
     service = new NotificationsService(
       contacts as unknown as Repository<UserContact>,
       mailer as unknown as MailerService,
@@ -145,7 +159,7 @@ describe('NotificationsService', () => {
 
   describe('onUserRegistered', () => {
     it('stores the contact in the local projection', async () => {
-      await service.onUserRegistered(userRegistered());
+      await service.onUserRegistered(userRegistered(), 'evt-registered');
 
       expect(contacts.rows.get(ALICE)).toEqual(
         expect.objectContaining({ userId: ALICE, email: 'alice@example.com' }),
@@ -153,23 +167,35 @@ describe('NotificationsService', () => {
     });
 
     it('sends a welcome email', async () => {
-      await service.onUserRegistered(userRegistered());
+      await service.onUserRegistered(userRegistered(), 'evt-registered');
 
       expect(mailer.send).toHaveBeenCalledWith('alice@example.com', welcomeEmail(userRegistered()));
     });
 
     it('ignores a duplicate delivery: one contact, one welcome email', async () => {
-      await service.onUserRegistered(userRegistered());
-      await service.onUserRegistered(userRegistered());
+      await service.onUserRegistered(userRegistered(), 'evt-registered');
+      await service.onUserRegistered(userRegistered(), 'evt-registered');
 
       expect(contacts.rows.size).toBe(1);
       expect(mailer.send).toHaveBeenCalledTimes(1);
+    });
+
+    it('a failed send is retried: the welcome email is not lost', async () => {
+      mailer.send.mockRejectedValueOnce(new Error('SMTP down'));
+
+      await expect(service.onUserRegistered(userRegistered(), 'evt-registered')).rejects.toThrow(
+        'SMTP down',
+      );
+      await service.onUserRegistered(userRegistered(), 'evt-registered');
+
+      expect(mailer.send).toHaveBeenCalledTimes(2);
+      expect(contacts.rows.get(ALICE)?.email).toBe('alice@example.com');
     });
   });
 
   describe('order and payment events', () => {
     beforeEach(async () => {
-      await service.onUserRegistered(userRegistered());
+      await service.onUserRegistered(userRegistered(), 'evt-registered');
       mailer.send.mockClear();
     });
 
@@ -255,7 +281,7 @@ describe('NotificationsService', () => {
 
   describe('idempotency (step 6b)', () => {
     beforeEach(async () => {
-      await service.onUserRegistered(userRegistered());
+      await service.onUserRegistered(userRegistered(), 'evt-registered');
       mailer.send.mockClear();
     });
 

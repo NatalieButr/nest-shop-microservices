@@ -41,18 +41,15 @@ export class NotificationsService {
     await this.mailer.send(contact.email, message);
   }
 
-  async onUserRegistered(event: UserRegisteredEvent): Promise<void> {
-    try {
-      await this.contacts.insert({ userId: event.userId, email: event.email });
-    } catch (error) {
-      if ((error as { code?: string }).code === '23505') {
-        this.logger.debug(`user.registered for ${event.userId} already processed, skipping`);
-        return;
-      }
-      throw error;
-    }
-
-    await this.mailer.send(event.email, welcomeEmail(event));
+  /**
+   * The contact and the marker commit together, and only if the welcome email went out: a failed
+   * send rolls both back, so the retry sends it (a committed contact used to make it skip forever).
+   */
+  async onUserRegistered(event: UserRegisteredEvent, eventId: string): Promise<void> {
+    await this.idempotency.runOnce(eventId, async (manager) => {
+      await manager.upsert(UserContact, { userId: event.userId, email: event.email }, ['userId']);
+      await this.mailer.send(event.email, welcomeEmail(event));
+    });
   }
 
   async onOrderCreated(event: OrderCreatedEvent, eventId: string): Promise<void> {

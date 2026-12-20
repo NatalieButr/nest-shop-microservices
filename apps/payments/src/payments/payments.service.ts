@@ -72,7 +72,7 @@ export class PaymentsService {
       return this.refundCancelledOrder(event);
     }
 
-    if (payment.status === PaymentStatus.SUCCEEDED) await this.refund(payment, event.reason);
+    if (payment.status === PaymentStatus.SUCCEEDED) await this.refundOwed(payment, event.reason);
     // FAILED, CANCELLED, REFUNDED: nothing was charged, or it is already returned.
   }
 
@@ -156,6 +156,24 @@ export class PaymentsService {
     } catch (error) {
       // The charge is committed: retrying order.created would do nothing. The reconciler refunds.
       this.logger.warn(`Refund of ${settled.id} deferred to the reconciler: ${String(error)}`);
+    }
+  }
+
+  /**
+   * Records the debt (cancel_reason) before calling the provider: if the refund fails, the
+   * reconciler finds it (SUCCEEDED + cancel_reason) instead of the event ending up in the DLQ.
+   */
+  private async refundOwed(payment: Payment, reason: string): Promise<void> {
+    if (!payment.cancelReason) {
+      await this.payments.update(
+        { id: payment.id, status: PaymentStatus.SUCCEEDED, cancelReason: IsNull() },
+        { cancelReason: reason },
+      );
+    }
+    try {
+      await this.refund(payment, payment.cancelReason ?? reason);
+    } catch (error) {
+      this.logger.warn(`Refund of ${payment.id} deferred to the reconciler: ${String(error)}`);
     }
   }
 

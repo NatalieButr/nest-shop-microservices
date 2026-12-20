@@ -7,7 +7,8 @@ import { SESSION_CHECK } from '../services/session-check';
 
 /**
  * A 401 from any other call means the access token expired: renew it from the refresh cookie and
- * repeat the call once. If the session can't be renewed (AC-4.2), sign out and ask to sign in again.
+ * repeat the call once. If the session is over (AC-4.2), sign out and ask to sign in again.
+ * If the API is down, the caller gets that error and the user stays signed in.
  */
 export const sessionExpiredInterceptor: HttpInterceptorFn = (req, next) => {
   if (req.context.get(SESSION_CHECK)) return next(req);
@@ -22,9 +23,11 @@ export const sessionExpiredInterceptor: HttpInterceptorFn = (req, next) => {
         return throwError(() => error);
       }
       return from(auth.refresh()).pipe(
-        switchMap((renewed) => {
+        switchMap((result) => {
           // The repeated call goes straight to the backend: a second 401 is not refreshed again.
-          if (renewed) return next(req);
+          if (result.status === 'renewed') return next(req);
+          // Not a dead session: show the outage (e.g. "Try again"), don't sign out.
+          if (result.status === 'unavailable') return throwError(() => result.error);
           // Parallel calls fail together: only the first one signs out and redirects.
           if (auth.isSignedIn()) {
             auth.clearSession();

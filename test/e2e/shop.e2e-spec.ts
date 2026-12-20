@@ -127,8 +127,11 @@ describe('nest-shop (e2e)', () => {
       expect((await fetch(`${BASE_URL}/users/me`, { headers: { Cookie: access } })).status).toBe(
         200,
       );
-      // The old refresh token is single-use.
-      expect((await post('/auth/refresh', firstRefresh)).status).toBe(401);
+      // The old refresh token is single-use. Right after the rotation it looks like a second tab
+      // racing: 409, no new tokens, the cookies stay. (Reuse later = theft: integration tests.)
+      const raced = await post('/auth/refresh', firstRefresh);
+      expect(raced.status).toBe(409);
+      expect(raced.headers.getSetCookie()).toEqual([]);
 
       expect((await post('/auth/logout', secondRefresh)).status).toBe(204);
       expect((await post('/auth/refresh', secondRefresh)).status).toBe(401);

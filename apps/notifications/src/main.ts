@@ -2,6 +2,7 @@ import {
   AppLogger,
   connectEventConsumer,
   correlationIdMiddleware,
+  listenHost,
   MIGRATE_FLAG,
   QUEUES,
   runMigrations,
@@ -29,7 +30,7 @@ async function bootstrap() {
   await app.startAllMicroservices();
 
   const port = config.get<number>('NOTIFICATIONS_PORT', 3004);
-  await app.listen(port);
+  await app.listen(port, listenHost(config));
   Logger.log(`notifications-service is running on http://localhost:${port}`, 'Bootstrap');
 }
 

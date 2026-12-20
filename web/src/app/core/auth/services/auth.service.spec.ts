@@ -89,11 +89,29 @@ describe('AuthService', () => {
     const second = auth.refresh();
     http.expectOne('/api/auth/refresh').flush({ accessToken: 'jwt-2' });
 
-    expect(await Promise.all([first, second])).toEqual([true, true]);
+    expect(await Promise.all([first, second])).toEqual([
+      { status: 'renewed' },
+      { status: 'renewed' },
+    ]);
 
     const later = auth.refresh();
     http.expectOne('/api/auth/refresh').flush(null, { status: 401, statusText: 'Unauthorized' });
-    expect(await later).toBe(false);
+    expect(await later).toEqual({ status: 'expired' });
+  });
+
+  it('refresh(): 409 (another tab refreshed a moment ago) counts as renewed', async () => {
+    const result = auth.refresh();
+    http.expectOne('/api/auth/refresh').flush(null, { status: 409, statusText: 'Conflict' });
+
+    expect(await result).toEqual({ status: 'renewed' });
+  });
+
+  it('refresh(): the API down is not the end of the session', async () => {
+    const result = auth.refresh();
+    http.expectOne('/api/auth/refresh').flush(null, { status: 503, statusText: 'Unavailable' });
+
+    expect(await result).toMatchObject({ status: 'unavailable' });
+    expect(auth.user()).not.toBeNull();
   });
 
   it('does not break app start when the API is down: resolves and treats the visitor as signed out', async () => {

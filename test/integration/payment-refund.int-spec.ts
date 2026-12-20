@@ -140,6 +140,22 @@ describe('PaymentsService: claim and refund (PostgreSQL)', () => {
       expect(await eventNames()).toEqual([EVENTS.PAYMENT_SUCCEEDED]);
     });
 
+    it('refunds a late payment whose refund failed on order.cancelled (not lost in the DLQ)', async () => {
+      await service.processOrder(created());
+      jest.spyOn(gateway, 'refund').mockRejectedValueOnce(new Error('provider timeout'));
+
+      await service.refundCancelledOrder(cancelled());
+      expect(await payment()).toMatchObject({
+        status: PaymentStatus.SUCCEEDED,
+        cancelReason: cancelled().reason,
+      });
+
+      await service.reconcile(twoMinutesAgo(), 50);
+
+      expect((await payment()).status).toBe(PaymentStatus.REFUNDED);
+      expect(await eventNames()).toEqual([EVENTS.PAYMENT_SUCCEEDED, EVENTS.PAYMENT_REFUNDED]);
+    });
+
     it('refunds a cancelled order whose refund failed after the charge', async () => {
       jest.spyOn(gateway, 'refund').mockRejectedValueOnce(new Error('provider timeout'));
       const charge = gateway.charge.bind(gateway);
