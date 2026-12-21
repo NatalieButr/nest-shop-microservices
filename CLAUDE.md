@@ -4,18 +4,18 @@ Context for Claude Code sessions in this repository.
 
 ## Who and why
 
-- Owner: Natallia (Natalie) Butrym — senior full-stack developer, frontend-oriented (React/Next.js/Angular), has NestJS production experience. Based in Warsaw.
-- Goal: strengthen backend skills and build a portfolio project for senior full-stack / backend interviews. Learning matters more than speed.
+- Owner: Natalie — senior full-stack developer, frontend-oriented (React/Next.js/Angular), has NestJS production experience.
+- Goal: strengthen backend skills; a portfolio project. Learning matters more than speed.
 - **Always reply in Russian.** Code, identifiers, commit messages and code comments are in English.
 
 ## How we work together
 
-- **Mixed mode.** Claude writes infrastructure and boilerplate (Docker, configs, modules, wiring, messaging, CI, tests). Natalie writes the business logic (service methods with domain rules).
-- For business logic, Claude does **not** write the solution up front. Claude explains the task step by step, prepares failing tests (TDD: red → green), then reviews Natalie's code: point out each problem, explain *why* it matters, show the fix only after she has tried.
+- Claude writes the code, business logic included. Natalie sets the direction, writes the specs, decides on domain rules and reviews every change.
+- Explain non-obvious decisions and trade-offs so the change can be reviewed and defended in an interview; tests first where it helps (TDD: red → green).
 - Explain concepts briefly with interview angles ("на собесе спросят..."), and end a step with 2–3 self-check questions.
 - Before writing code, check the current state of the files — Natalie edits them between sessions.
 - Run `npm test`, type checks and builds yourself before reporting a step as done.
-- Do not commit or push unless Natalie asks. She usually commits herself after finishing her part.
+- Do not commit or push unless Natalie asks.
 
 ## Architecture
 
@@ -68,7 +68,7 @@ docker/postgres/init.sql  creates users_db, orders_db, payments_db, notification
 - Import shared code from `@app/common` (not deep paths).
 - DTOs with `class-validator`; global `ValidationPipe({ whitelist, forbidNonWhitelisted, transform })`.
 - Passwords: `bcryptjs`, async `hash`/`compare` only (never `*Sync` — blocks the event loop). Same error for unknown email and wrong password, and the same time: an unknown email is compared against `TIMING_DUMMY_HASH`. Register still answers 409 for a taken email (a UX trade-off; the rate limit slows enumeration).
-- Code comments: English, minimal (Natalie removed the long Russian comments — keep it that way).
+- Code comments: English, minimal (no long Russian comments).
 - Commit style: Conventional Commits (`feat(users): ...`, `chore: ...`).
 
 ## Commands
@@ -93,18 +93,18 @@ npm run migration -- orders generate AddSomething   # also: create | run | rever
 ## Roadmap
 
 - [x] Step 1 — monorepo skeleton, Docker infra, gateway health check
-- [x] Step 2 — users-service: register, login, JWT (Natalie wrote `AuthService`); verify `npm test -- auth` is green
-- [x] Step 3 — orders-service: create order, publish `order.created`; bind queues to the exchange (Natalie wrote `OrdersService`)
-- [x] Step 4 — payments-service (mock) + saga, orders reacts to payment results (Natalie wrote `PaymentsService.processOrder`, `OrdersService.markPaid/cancel`)
-- [x] Step 5 — notifications-service (emails via Mailtrap — Natalie has used it before); Natalie wrote `NotificationsService`
+- [x] Step 2 — users-service: register, login, JWT; verify `npm test -- auth` is green
+- [x] Step 3 — orders-service: create order, publish `order.created`; bind queues to the exchange
+- [x] Step 4 — payments-service (mock) + saga, orders reacts to payment results
+- [x] Step 5 — notifications-service (emails via Mailtrap)
 - [x] Step 6 — reliability, in parts:
   - [x] 6a — manual ack, retries via retry queue + TTL, dead-letter queue
-  - [x] 6b — idempotent consumers: eventId in `messageId`, `processed_events` + `runOnce`, provider idempotency key (Natalie wrote `PaymentsService.processOrder` idempotency and `NotificationsService` dedup)
-  - [x] 6c — Transactional Outbox (Natalie converted `AuthService.register`, `OrdersService.create`; verified live with RabbitMQ stopped: events wait in `outbox`, delivered after restart)
+  - [x] 6b — idempotent consumers: eventId in `messageId`, `processed_events` + `runOnce`, provider idempotency key
+  - [x] 6c — Transactional Outbox (verified live with RabbitMQ stopped: events wait in `outbox`, delivered after restart)
   - [x] 6d — TypeORM migrations instead of `synchronize` (Init per service, baseline of existing dev DBs, `npm run migration`)
 - [x] Step 7 — Dockerfile for services, full `docker compose up` (migration jobs, healthchecks)
-- [x] Step 8 — integration + e2e tests, GitHub Actions CI (Natalie handled the concurrent `register` race: `23505` → 409)
-- [x] Step 9 — Angular web frontend (`web/`), spec-driven: `specs/` (README explains the flow: spec.md → Pencil design → plan.md → tasks.md → code). Natalie writes specs and components; Claude does API contract (OpenAPI on gateway, generated client), scaffolding, CI/Docker, reviews. Specs are in English.
+- [x] Step 8 — integration + e2e tests, GitHub Actions CI (concurrent `register` race: `23505` → 409)
+- [x] Step 9 — Angular web frontend (`web/`), spec-driven: `specs/` (README explains the flow: spec.md → Pencil design → plan.md → tasks.md → code). Natalie writes the specs; Claude implements them (API contract, generated client, components, CI/Docker). Specs are in English.
 - [ ] Possible later — deploy to AWS: first EC2 + docker compose via GitHub Actions, then optionally ECS Fargate + RDS + Amazon MQ with Terraform (destroy after demo; watch costs)
 
 ## Open questions to revisit with Natalie
