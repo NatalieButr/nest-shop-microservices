@@ -6,7 +6,7 @@ Context for Claude Code sessions in this repository.
 
 - Owner: Natalie — senior full-stack developer, frontend-oriented (React/Next.js/Angular), has NestJS production experience.
 - Goal: strengthen backend skills; a portfolio project. Learning matters more than speed.
-- **Always reply in Russian.** Code, identifiers, commit messages and code comments are in English.
+- Code, identifiers, commit messages and code comments are in English.
 
 ## How we work together
 
@@ -68,7 +68,7 @@ docker/postgres/init.sql  creates users_db, orders_db, payments_db, notification
 - Import shared code from `@app/common` (not deep paths).
 - DTOs with `class-validator`; global `ValidationPipe({ whitelist, forbidNonWhitelisted, transform })`.
 - Passwords: `bcryptjs`, async `hash`/`compare` only (never `*Sync` — blocks the event loop). Same error for unknown email and wrong password, and the same time: an unknown email is compared against `TIMING_DUMMY_HASH`. Register still answers 409 for a taken email (a UX trade-off; the rate limit slows enumeration).
-- Code comments: English, minimal (no long Russian comments).
+- Code comments: English, minimal.
 - Commit style: Conventional Commits (`feat(users): ...`, `chore: ...`).
 
 ## Commands
