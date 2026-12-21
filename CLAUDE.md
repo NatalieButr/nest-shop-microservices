@@ -11,8 +11,7 @@ Context for Claude Code sessions in this repository.
 ## How we work together
 
 - Claude writes the code, business logic included. Natalie sets the direction, writes the specs, decides on domain rules and reviews every change.
-- Explain non-obvious decisions and trade-offs so the change can be reviewed and defended in an interview; tests first where it helps (TDD: red → green).
-- Explain concepts briefly with interview angles ("на собесе спросят..."), and end a step with 2–3 self-check questions.
+- Explain non-obvious decisions and trade-offs so every change can be reviewed; tests first where it helps (TDD: red → green).
 - Before writing code, check the current state of the files — Natalie edits them between sessions.
 - Run `npm test`, type checks and builds yourself before reporting a step as done.
 - Do not commit or push unless Natalie asks.
