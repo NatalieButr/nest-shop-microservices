@@ -1,14 +1,29 @@
 <label class="label" [for]="id">{{ label() }}</label>
-<input
-  class="input"
-  [id]="id"
-  [type]="type()"
-  [formControl]="control()"
-  [attr.autocomplete]="autocomplete()"
-  [attr.placeholder]="placeholder()"
-  [attr.aria-invalid]="error() ? 'true' : null"
-  [attr.aria-describedby]="error() || hint() ? id + '-message' : null"
-/>
+<div class="control">
+  <input
+    class="input"
+    [class.input--revealable]="canReveal()"
+    [id]="id"
+    [type]="inputType()"
+    [formControl]="control()"
+    [attr.autocomplete]="autocomplete()"
+    [attr.placeholder]="placeholder()"
+    [attr.aria-invalid]="error() ? 'true' : null"
+    [attr.aria-describedby]="error() || hint() ? id + '-message' : null"
+  />
+  @if (canReveal()) {
+    <button
+      class="reveal"
+      type="button"
+      aria-label="Show password"
+      [attr.aria-controls]="id"
+      [attr.aria-pressed]="revealed()"
+      (click)="revealed.set(!revealed())"
+    >
+      <app-icon [name]="revealed() ? 'eye-off' : 'eye'" [size]="20" />
+    </button>
+  }
+</div>
 @if (error(); as error) {
   <p class="message message--error" [id]="id + '-message'">
     <app-icon name="circle-alert" [size]="16" />{{ error }}

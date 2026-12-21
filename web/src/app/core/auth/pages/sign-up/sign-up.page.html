@@ -35,6 +35,7 @@
         type="password"
         autocomplete="new-password"
         placeholder="At least 8 characters"
+        revealable
         hint="8–72 characters"
         [control]="form.controls.password"
         [messages]="messages.password"
@@ -44,6 +45,7 @@
         type="password"
         autocomplete="new-password"
         placeholder="Repeat the password"
+        revealable
         [control]="form.controls.confirmPassword"
         [messages]="messages.confirmPassword"
         [extraErrors]="form.errors"

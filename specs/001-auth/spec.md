@@ -30,6 +30,9 @@ orders. Pages that need an account are only reachable when signed in.
   in the browser only: the API receives `{ email, password }` (it rejects unknown fields with 400).
 - **AC-1.5** Given I submitted the form, while the request is in progress, then the submit button is
   disabled and shows progress (no double submit).
+- **AC-1.6** Given the sign-up form, when I click the eye button in "Password" or "Confirm password",
+  then that field shows what I typed and the button turns into "hide"; clicking it again hides the
+  password. The button is announced as "Show password" with its pressed state, and the value is kept.
 
 ### US-2 Sign in
 
@@ -37,6 +40,7 @@ orders. Pages that need an account are only reachable when signed in.
   and taken to the page I originally wanted (or the catalog).
 - **AC-2.2** Given a wrong email or password, when I submit, then I see "Wrong email or password"
   (the same message for both — we don't reveal which emails exist).
+- **AC-2.4** Given the sign-in form, the "Password" field has the same show / hide button as on sign-up (AC-1.6).
 - **AC-2.3** Given I am signed in, when I reload the page, then I am still signed in (until the token expires).
 
 ### US-3 Sign out

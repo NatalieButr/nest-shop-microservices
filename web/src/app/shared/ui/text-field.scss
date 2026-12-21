@@ -9,7 +9,14 @@
   font-weight: 500;
 }
 
+.control {
+  position: relative;
+  display: flex;
+}
+
 .input {
+  flex: 1;
+  min-width: 0;
   min-height: 44px;
   padding: 0 var(--space-3);
   border: 1px solid var(--color-border-strong);
@@ -33,6 +40,34 @@
 
   &[aria-invalid='true'] {
     border-color: var(--color-danger);
+  }
+}
+
+.input--revealable {
+  padding-right: 44px;
+}
+
+.reveal {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--color-text-muted);
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-text);
+  }
+
+  &:focus-visible {
+    outline-offset: -2px;
   }
 }
 

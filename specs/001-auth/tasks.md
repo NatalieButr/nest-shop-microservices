@@ -16,3 +16,5 @@ acceptance criteria it covers.
 - [x] **T5.** Header with sign out — covers AC-3.1 — done when: component test passes.
 - [x] **T6.** `sessionExpiredInterceptor` — covers AC-4.2 — done when: interceptor unit test passes.
 - [x] **T7.** e2e: sign up → sign out → sign in — covers AC-1.1, 2.1, 3.1 — done when: green in CI.
+- [x] **T8.** Show / hide password on sign-up and sign-in (`revealable` on the design-system Text field, `eye` /
+  `eye-off` icons) — covers AC-1.6, 2.4 — done when: Text field unit tests pass.

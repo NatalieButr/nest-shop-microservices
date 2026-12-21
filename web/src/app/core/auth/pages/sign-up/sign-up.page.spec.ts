@@ -174,4 +174,13 @@ describe('SignUpPage', () => {
 
     expect(router.navigate).toHaveBeenCalledWith(['/sign-in'], { state: { email: EMAIL } });
   });
+
+  it('lets the customer show both passwords (AC-1.6)', () => {
+    const toggles = page.querySelectorAll('button[aria-label="Show password"]');
+    expect(toggles).toHaveLength(2);
+    expect([...toggles].map((b) => b.getAttribute('aria-controls'))).toEqual([
+      input('Password').id,
+      input('Confirm password').id,
+    ]);
+  });
 });

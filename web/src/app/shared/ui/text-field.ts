@@ -1,4 +1,4 @@
-import { Component, computed, input } from '@angular/core';
+import { booleanAttribute, Component, computed, input, signal } from '@angular/core';
 import { toObservable, toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, ReactiveFormsModule, ValidationErrors } from '@angular/forms';
 import { switchMap } from 'rxjs';
@@ -27,6 +27,14 @@ export class TextField {
   readonly type = input<'text' | 'email' | 'password'>('text');
   readonly autocomplete = input<string>();
   readonly placeholder = input<string>();
+  /** Password fields only: a button that shows and hides what was typed. */
+  readonly revealable = input(false, { transform: booleanAttribute });
+
+  protected readonly revealed = signal(false);
+  protected readonly canReveal = computed(() => this.revealable() && this.type() === 'password');
+  protected readonly inputType = computed(() =>
+    this.canReveal() && this.revealed() ? 'text' : this.type(),
+  );
 
   protected readonly id = `field-${nextId++}`;
 

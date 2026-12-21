@@ -110,7 +110,7 @@ Forms (sign in, sign up) are a single centred column, max width 400.
 | Component | Variants / states | Notes |
 |---|---|---|
 | **Button** | primary, secondary (outline), ghost; default, hover, focus, disabled, loading | Loading keeps the width and shows a spinner + label (AC-1.5) |
-| **Text field** | default, focus, filled, error, disabled | Label above, hint or error below; error text has an icon and is linked with `aria-describedby` |
+| **Text field** | default, focus, filled, error, disabled | Label above, hint or error below; error text has an icon and is linked with `aria-describedby`; a password field may have a show / hide button (eye icon, `aria-pressed`) |
 | **Password field** | as text field + show/hide toggle | Used twice on sign-up (password, confirm) |
 | **Alert** | info, success, danger | Form-level messages: wrong credentials, email taken, session expired, server error |
 | **Header** | signed out, signed in; cart count | Logo, "Catalog", "My orders", cart button with count, account |

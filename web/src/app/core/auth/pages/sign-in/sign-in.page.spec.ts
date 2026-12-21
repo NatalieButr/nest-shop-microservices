@@ -200,4 +200,9 @@ describe('SignInPage', () => {
     const link = [...page.querySelectorAll('a')].find((a) => a.textContent?.includes('Create one'));
     expect(link?.getAttribute('href')).toBe('/sign-up');
   });
+
+  it('lets the customer show the password (AC-2.4)', () => {
+    const toggle = page.querySelector('button[aria-label="Show password"]');
+    expect(toggle?.getAttribute('aria-controls')).toBe(input('Password').id);
+  });
 });
