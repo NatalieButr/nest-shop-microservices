@@ -1,147 +1,222 @@
 # nest-shop-microservices
 
-A mini e-commerce backend built as a set of **NestJS microservices** that talk to each other via **REST** (through an API Gateway) and **asynchronous events** (RabbitMQ). Each service owns its own PostgreSQL database.
+[![CI](https://github.com/NatalieButr/nest-shop-microservices/actions/workflows/ci.yml/badge.svg)](https://github.com/NatalieButr/nest-shop-microservices/actions/workflows/ci.yml)
 
-> Learning / portfolio project: the goal is to show real-world microservice patterns — API Gateway, database per service, event-driven communication, choreography-based saga, transactional outbox, idempotent consumers, retries and dead-letter queues, schema migrations.
+A small online shop for digital goods, built as **five NestJS microservices** with an **Angular** front end. Services talk over REST through an API gateway and over **RabbitMQ events**. Each service owns its own PostgreSQL database.
+
+The business domain is deliberately simple. The project is about what happens around it: not losing or duplicating an event between the database and the broker, a payment that arrives after its order was cancelled, two browser tabs refreshing the same session at once.
+
+![Catalog](docs/screenshots/catalog.png)
+
+| Cart | Order, paid through the saga | Order history |
+|---|---|---|
+| ![Cart](docs/screenshots/cart.png) | ![Order](docs/screenshots/order-paid.png) | ![Orders](docs/screenshots/orders.png) |
+
+## What this project demonstrates
+
+| Problem | Solution | Code |
+|---|---|---|
+| Saving data and publishing an event atomically | Transactional outbox: the event is a row in the same transaction; a relay publishes rows in order with `FOR UPDATE SKIP LOCKED` | [`outbox.service.ts`](libs/common/src/outbox/outbox.service.ts), [`outbox-relay.ts`](libs/common/src/outbox/outbox-relay.ts) |
+| At-least-once delivery means duplicates | Idempotent consumers: a natural key (one payment per order, conditional status updates) or a `processed_events` table written in the handler's transaction | [`idempotency.service.ts`](libs/common/src/idempotency/idempotency.service.ts), [`payments.service.ts`](apps/payments/src/payments/payments.service.ts) |
+| A handler fails | Manual ack, delayed retries through a retry queue with a per-message TTL, then a dead-letter queue; the copy is confirmed by the broker before the original is acked | [`event-ack.interceptor.ts`](libs/common/src/messaging/event-ack.interceptor.ts), [`retry-policy.ts`](libs/common/src/messaging/retry-policy.ts) |
+| A transaction that spans services | Choreography saga with a timeout and compensation: an unpaid order is cancelled, a late payment is refunded, a reconciler finishes interrupted charges and refunds | [`orders.service.ts`](apps/orders/src/orders/orders.service.ts), [`payment-reconcile.job.ts`](apps/payments/src/payments/payment-reconcile.job.ts) |
+| Sessions in the browser | Short-lived JWT plus rotating refresh tokens in httpOnly cookies; reuse of a rotated token revokes the whole session, except for a parallel-tab race | [`refresh-tokens.service.ts`](apps/users/src/auth/refresh-tokens.service.ts), [`auth.controller.ts`](apps/api-gateway/src/auth/auth.controller.ts) |
+| Following one user action across services | Correlation id from the HTTP request through the outbox and RabbitMQ to every consumer; JSON logs | [`correlation.ts`](libs/common/src/correlation/correlation.ts) |
+| Is the service ready, are messages stuck? | Liveness and readiness probes (database + broker), a monitor that reports a non-empty dead-letter queue | [`health/`](libs/common/src/health) |
+| Schema changes | TypeORM migrations only (`synchronize` off), run by one-shot jobs before services start; CI fails on drift | [`migrations.int-spec.ts`](test/integration/migrations.int-spec.ts) |
+| A stable API contract for the front end | OpenAPI generated from the code, committed, checked in CI; the Angular client is generated from it | [`openapi.json`](apps/api-gateway/openapi.json), [`web/src/app/api`](web/src/app/api) |
 
 ## Architecture
 
 ```mermaid
-flowchart TB
-    Client --> GW[API Gateway]
-    GW -->|REST| Users[users-service]
-    GW -->|REST| Orders[orders-service]
-    Users <-.->|events| MQ[(RabbitMQ)]
+flowchart LR
+    Browser --> Nginx["nginx<br/>Angular app"]
+    Nginx -->|/api| GW[api-gateway<br/>JWT, rate limit]
+    GW -->|REST| Users[users]
+    GW -->|REST| Orders[orders]
+    Users -.->|events| MQ[(RabbitMQ<br/>topic exchange)]
     Orders <-.->|events| MQ
-    Payments[payments-service] <-.->|events| MQ
-    Notifications[notifications-service] <-.->|events| MQ
+    Payments[payments] <-.->|events| MQ
+    MQ -.->|events| Notifications[notifications]
     Users --- UDB[(users_db)]
     Orders --- ODB[(orders_db)]
     Payments --- PDB[(payments_db)]
     Notifications --- NDB[(notifications_db)]
 ```
 
-### Order flow (choreography saga)
+| Service | Responsibility | Publishes | Consumes |
+|---|---|---|---|
+| api-gateway | Single entry point: verifies the JWT, rate-limits sign-in, sets session cookies, forwards to services | | |
+| users | Sign-up, sign-in, refresh tokens | `user.registered` | |
+| orders | Product catalog, orders, payment timeout | `order.created`, `order.paid`, `order.cancelled` | `payment.*` |
+| payments | Mock payment provider, refunds, reconciliation | `payment.succeeded`, `payment.failed`, `payment.refunded` | `order.*` |
+| notifications | Emails (Mailtrap or a dry-run log), its own copy of user emails | | all events |
 
-1. `POST /api/orders` → orders-service saves the order with status `PENDING` and publishes `order.created`.
-2. payments-service consumes `order.created`, processes a (mock) payment and publishes `payment.succeeded` or `payment.failed`.
-3. orders-service consumes the payment result and moves the order to `PAID` or `CANCELLED`.
-4. notifications-service sends an email for each of these events.
+Only nginx is published to the host. The gateway and the services stay on the private Docker network: services trust the user id the gateway forwards, and the rate limit trusts the client IP nginx sets.
 
-### Reliability
+### Order saga
 
-- **Transactional outbox.** Services never publish to RabbitMQ directly: business data and the event are written in one DB transaction (`outbox` table), and a relay publishes pending rows (`FOR UPDATE SKIP LOCKED`). If RabbitMQ is down, requests still succeed and events are delivered later.
-- **At-least-once delivery, idempotent consumers.** The outbox row id travels as the AMQP `messageId`. Consumers deduplicate by a natural key (one payment per order, conditional status update) or by a `processed_events` table.
-- **Retries and DLQ.** Manual ack: a failed message goes to `<queue>.retry` with a per-message TTL and comes back to the queue; after `EVENT_MAX_RETRIES` it lands in `<queue>.dlq`.
-- **Topic exchange `events`.** One queue per consuming service, so replicas of a service share work (competing consumers).
-- **Migrations.** `synchronize` is off; each service owns its TypeORM migrations, applied on startup (`DB_MIGRATIONS_RUN`).
+```mermaid
+sequenceDiagram
+    participant O as orders
+    participant P as payments
+    participant N as notifications
+    O->>O: order PENDING + order.created (one transaction)
+    O-)P: order.created
+    P->>P: claim the order (PROCESSING row), charge the provider
+    alt charge succeeded
+        P-)O: payment.succeeded
+        O->>O: PENDING → PAID (conditional) + order.paid
+        O-)N: order.paid → "paid" email
+    else declined
+        P-)O: payment.failed
+        O->>O: PENDING → CANCELLED + order.cancelled
+    end
+    opt no payment result in time
+        O->>O: timeout job: PENDING → CANCELLED + order.cancelled
+        O-)P: order.cancelled
+        P->>P: refund if already charged, block a late charge otherwise
+        P-)N: payment.refunded → "refunded" email
+    end
+```
+
+Every status change is a conditional `UPDATE ... WHERE status = 'PENDING'`, so whichever arrives first, the payment or the timeout, wins, and the other side compensates. Notifications send the "paid" email on `order.paid`, not on `payment.succeeded`: a payment for an order that was already cancelled is refunded, never announced.
+
+## Design decisions and trade-offs
+
+- **Choreography, not orchestration.** Three participants and one happy path: events are enough, and no service owns the whole flow. With more steps or branching an orchestrator (a state machine in one place) would be easier to follow and debug.
+- **Outbox polling, not CDC.** A relay polls the `outbox` table (and is woken right after a commit). Debezium-style CDC gives lower latency without polling, but adds Kafka Connect or a WAL reader to run. Order is kept by a `bigserial` column: `created_at` is the same for every row of one transaction.
+- **Idempotency by a natural key where one exists.** Payments have one row per order and an idempotency key at the provider; orders change status with conditional updates. A generic `processed_events` table is used only where there is no natural key (notifications).
+- **Retry delay as a per-message TTL.** RabbitMQ queue arguments can't be changed after declaration, so a queue-level `x-message-ttl` would make the delay impossible to tune without deleting queues.
+- **Refresh-token rotation with reuse detection.** A revoked token presented again is treated as theft and ends the session, unless it comes within 10 seconds while the session still has a live token: that is two tabs refreshing at once, answered with 409, and the session is kept.
+- **Cookies for the browser, Bearer for scripts.** The front end never sees the tokens (httpOnly, `SameSite=Strict`, the refresh cookie scoped to `/api/auth`); the gateway also accepts `Authorization: Bearer` for API clients and tests.
+- **Keyset pagination** for the order history: `(created_at, id) < cursor`, compared in SQL so microseconds survive, with a matching index. OFFSET gets slower and skips or repeats rows while new orders arrive.
+- **Money in integer cents** with `CHECK` constraints in the database, never floats.
+
+### Deliberate simplifications
+
+- The payment provider is a mock: it declines amounts above a configured limit and keeps idempotency keys in memory.
+- The sign-in rate limit is in memory, per gateway instance (Redis would share it between replicas).
+- No TLS in the Docker setup; cookies are `Secure` unless `SESSION_COOKIE_SECURE=false` for local HTTP.
+- The catalog is reference data shipped in a migration; there is no admin UI.
+
+## Testing
+
+| Level | What | Where |
+|---|---|---|
+| Unit | Services with fakes (including an outbox fake with rollback semantics), no infrastructure | `*.spec.ts` next to the code |
+| Integration | Real PostgreSQL, a fresh database per suite with real migrations: outbox relay with concurrent relays, idempotency, refresh-token races, timeouts and refunds, migrations up/down/no drift | [`test/integration`](test/integration) |
+| API end-to-end | Black box through nginx and the gateway against the full Docker stack, polling the saga until the order settles | [`test/e2e`](test/e2e) |
+| Browser end-to-end | Playwright against the same stack: sign-up, cart, checkout, order history | [`web/e2e`](web/e2e) |
+| Front-end unit | Vitest for components, stores and interceptors | `web/src/**/*.spec.ts` |
+
+[CI](.github/workflows/ci.yml) runs all of them on every push: lint, format, type check, `npm audit`, unit tests and build; integration tests with a PostgreSQL service container; then `docker compose up --build` with API and browser end-to-end tests. It also fails if the committed OpenAPI contract or the generated client differ from the code. Dependabot keeps dependencies up to date.
+
+## Front end
+
+Angular 22 (standalone components, signals, zoneless), in [`web/`](web). Features are lazy-loaded and isolated: a feature never imports another one, shared state lives in `core/`, and ESLint enforces the layers. Every feature started as a spec in [`specs/`](specs) (user stories with acceptance criteria → design → plan → tasks), and the tests refer to those acceptance criteria.
 
 ## Tech stack
 
 | Area | Tools |
 |---|---|
-| Framework | NestJS 11, TypeScript |
-| Messaging | RabbitMQ (topic exchange, `amqp-connection-manager`, `@nestjs/microservices` RMQ consumers) |
-| Database | PostgreSQL 17, one DB per service, TypeORM with migrations |
-| Infra | Docker (multi-stage, non-root), Docker Compose (healthchecks, migration jobs) |
-| Quality | Jest (unit, integration on PostgreSQL, e2e on docker compose), ESLint, Prettier, GitHub Actions |
+| Back end | NestJS 11, TypeScript, TypeORM, class-validator |
+| Messaging | RabbitMQ (topic exchange, `amqp-connection-manager`, publisher confirms) |
+| Database | PostgreSQL 17, one database per service, migrations |
+| Front end | Angular 22, generated OpenAPI client (`ng-openapi-gen`), Vitest, Playwright |
+| API | REST, OpenAPI / Swagger UI, helmet, rate limiting |
+| Infrastructure | Docker (one multi-stage image definition, non-root), Docker Compose (migration jobs, healthchecks), nginx |
+| Quality | Jest, ESLint, Prettier, GitHub Actions, Dependabot |
 
 ## Project structure
 
 ```
 apps/
-  api-gateway/        # single entry point for clients, JWT verification
-  users/              # registration, login, issues JWT
-  orders/             # product catalog, orders, publishes order.created, reacts to payment results
-  payments/           # mock payment provider, consumes order.created, publishes payment.*
-  notifications/      # emails (Mailtrap) for every event, local projection of user contacts
-libs/
-  common/             # event names and contracts, shared DTOs, messaging (publisher, ack/retry),
-                      # outbox, idempotency, shared DB options
-  <service>/src/database/
-    database.ts       # entities + migration classes of the service
-    migrations/       # TypeORM migrations
-docker/
-  postgres/init.sql   # creates a database per service
-scripts/
-  migration.js        # TypeORM CLI wrapper: npm run migration -- <service> <command>
+  api-gateway/     entry point: JWT, session cookies, rate limit, OpenAPI
+  users/           sign-up, sign-in, refresh tokens
+  orders/          catalog, orders, payment timeout
+  payments/        mock provider, refunds, reconciliation
+  notifications/   emails, local copy of user contacts
+libs/common/       event names and contracts, shared DTOs, messaging (publisher, ack/retry/DLQ),
+                   outbox, idempotency, health, correlation id and logging, config validation
+web/               Angular app (+ nginx config for Docker)
+specs/             feature specs for the front end
+test/              integration and API end-to-end tests
+docker/            PostgreSQL init script (one database per service)
 ```
 
 ## Getting started
 
-### Everything in Docker
+Requirements: Docker, Node.js 22.
 
 ```bash
-cp .env.example .env      # set JWT_SECRET
-npm run stack:up          # builds images, runs migrations, starts all services
-curl localhost:8080/api/health   # the web app and the API: http://localhost:8080
+cp .env.example .env      # set JWT_SECRET (at least 32 characters)
+npm install
+npm run stack:up          # builds images, runs migrations, starts everything
+```
+
+Then open http://localhost:8080. API docs (Swagger UI): http://localhost:8080/api/docs. RabbitMQ management: http://localhost:15672 (`shop` / `shop`).
+
+Orders above $1,000 are declined by the mock provider, so you can see both outcomes of the saga. Without `MAIL_HOST`/`MAIL_USER` the emails are written to the notifications log (`npm run stack:logs`).
+
+```bash
 npm run stack:logs
 npm run stack:down
 ```
 
-One multi-stage `Dockerfile` builds any service (`--build-arg SERVICE=orders`): webpack bundle + production `node_modules`, runs as a non-root user. Migrations run in one-shot `<service>-migrate` jobs (`node main.js --migrate`); services start only after their job succeeds and never migrate themselves (`DB_MIGRATIONS_RUN=false`). Only the web app is published to the host (`WEB_PUBLISHED_PORT`, default 8080): nginx serves Angular and proxies `/api` to the gateway, which stays on the private Docker network (so the rate limit can trust the client IP that nginx forwards).
-
 ### Local development
 
 ```bash
-cp .env.example .env
-npm install
-npm run infra:up          # PostgreSQL + RabbitMQ only
-npm run start:users       # http://localhost:3001/health
-npm run start:orders      # http://localhost:3002/health
-npm run start:payments    # http://localhost:3003/health
-npm run start:notifications  # http://localhost:3004/health
-npm run start:gateway     # http://localhost:3000/api/health
-npm --prefix web start    # http://localhost:4200 (web app, /api proxied to :3000)
+npm run infra:up             # PostgreSQL + RabbitMQ only
+npm run start:users          # http://localhost:3001/health
+npm run start:orders         # :3002
+npm run start:payments       # :3003
+npm run start:notifications  # :3004
+npm run start:gateway        # http://localhost:3000/api/health
+npm --prefix web start       # http://localhost:4200, /api proxied to :3000
 ```
 
-### Try it
-
-Against the local gateway (`start:gateway`); for the Docker stack use `localhost:8080` instead.
+### Try the API
 
 ```bash
-curl -X POST localhost:3000/api/auth/register -H 'Content-Type: application/json' \
-  -d '{"email":"natalie@example.com","password":"super-secret"}'
+curl -X POST localhost:8080/api/auth/register -H 'Content-Type: application/json' \
+  -d '{"email":"jane@example.com","password":"super-secret"}'
 
-curl -X POST localhost:3000/api/auth/login -H 'Content-Type: application/json' \
-  -d '{"email":"natalie@example.com","password":"super-secret"}'
+curl -X POST localhost:8080/api/auth/login -H 'Content-Type: application/json' \
+  -d '{"email":"jane@example.com","password":"super-secret"}'
 
-curl localhost:3000/api/users/me -H "Authorization: Bearer <accessToken>"
+curl localhost:8080/api/products
 
-curl localhost:3000/api/products
-
-curl -X POST localhost:3000/api/orders -H "Authorization: Bearer <accessToken>" \
+curl -X POST localhost:8080/api/orders -H "Authorization: Bearer <accessToken>" \
   -H 'Content-Type: application/json' \
   -d '{"items":[{"productId":"10000000-0000-4000-8000-000000000001","quantity":1}]}'
+
+curl localhost:8080/api/orders/<orderId> -H "Authorization: Bearer <accessToken>"
 ```
-
-API docs (Swagger UI): http://localhost:3000/api/docs locally, http://localhost:8080/api/docs in Docker — the contract is also committed as [`apps/api-gateway/openapi.json`](apps/api-gateway/openapi.json) (`npm run openapi:export`; CI checks it is up to date).
-
-RabbitMQ management UI: http://localhost:15672 (login `shop` / `shop`).
 
 ## Development
 
 ```bash
-npm test               # unit tests (no infrastructure needed)
-npm run test:int       # integration tests: real PostgreSQL (infra:up), each test in a fresh DB
-npm run test:e2e       # e2e through nginx + gateway against a running stack (AUTH_THROTTLE_LIMIT=1000 npm run stack:up); E2E_BASE_URL to override
-npm run lint           # ESLint
-npm run format:check   # Prettier
-npm run build:all      # build every service
+npm test               # unit tests
+npm run test:int       # integration tests (needs npm run infra:up)
+npm run test:e2e       # API e2e against a running stack (AUTH_THROTTLE_LIMIT=1000 npm run stack:up)
+npm --prefix web test  # front-end unit tests
+npm --prefix web run e2e   # browser e2e against the stack
+npm run lint
+npm run format:check
+npm run build:all
 
-# Migrations: change an entity, then generate, review the SQL and register the class in database.ts
+# Migrations: change an entity, generate, review the SQL, register the class in database.ts
 npm run migration -- orders generate AddSomething
-npm run migration -- orders run      # also: create | revert | show
-npm run migration -- orders check    # fails if entities and the DB schema differ
+npm run migration -- orders run      # also: create | revert | show | check
 ```
 
-## Roadmap
+## Possible next steps
 
-- [x] Step 1 — monorepo skeleton, Docker infrastructure, API Gateway health check
-- [x] Step 2 — users-service: registration, login, JWT
-- [x] Step 3 — orders-service + `order.created` event
-- [x] Step 4 — payments-service (mock) + saga
-- [x] Step 5 — notifications-service (emails)
-- [x] Step 6 — reliability: retries and DLQ, idempotent consumers, transactional outbox, migrations
-- [x] Step 7 — Dockerfile for services, full `docker compose up` with migration jobs
-- [x] Step 8 — integration tests on PostgreSQL, e2e tests on docker compose, GitHub Actions CI
+- Metrics and tracing (Prometheus, OpenTelemetry) on top of the correlation id.
+- An AsyncAPI description of the events, next to the OpenAPI contract.
+- Deployment to AWS: EC2 with Docker Compose first, then ECS Fargate, RDS and Amazon MQ with Terraform.
+
+## How it was built
+
+Developed with an AI coding agent (Claude Code). The author set the direction, wrote the feature specs and made the design decisions; the agent wrote most of the code, and every change was reviewed and tested before it was committed.
