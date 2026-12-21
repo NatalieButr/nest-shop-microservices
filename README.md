@@ -141,6 +141,7 @@ libs/common/       event names and contracts, shared DTOs, messaging (publisher,
                    outbox, idempotency, health, correlation id and logging, config validation
 web/               Angular app (+ nginx config for Docker)
 specs/             feature specs for the front end
+design/            screens and design system (Pencil file)
 test/              integration and API end-to-end tests
 docker/            PostgreSQL init script (one database per service)
 ```
@@ -220,3 +221,7 @@ npm run migration -- orders run      # also: create | revert | show | check
 ## How it was built
 
 Developed with an AI coding agent (Claude Code). The author set the direction, wrote the feature specs and made the design decisions; the agent wrote most of the code, and every change was reviewed and tested before it was committed.
+
+## License
+
+[MIT](LICENSE)

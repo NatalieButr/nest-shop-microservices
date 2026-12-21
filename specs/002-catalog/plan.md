@@ -1,7 +1,7 @@
 # 002 — Catalog: technical plan
 
 - **Spec:** [spec.md](spec.md)
-- **Design:** `web.pen`, page "Catalog": `Catalog` (first card "In cart"), `Catalog — loading`, `Catalog — error`, `Catalog — mobile`;
+- **Design:** [`design/web.pen`](../../design/web.pen), page "Catalog": `Catalog` (first card "In cart"), `Catalog — loading`, `Catalog — error`, `Catalog — mobile`;
   components "Product card", "Category chip", "Header" (cart button) on "Design system"
 
 ## Routes

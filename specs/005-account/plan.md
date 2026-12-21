@@ -1,7 +1,7 @@
 # 005 — Personal account: my orders: technical plan
 
 - **Spec:** [spec.md](spec.md)
-- **Design:** `web.pen`, page "My orders": `My orders`, `My orders — loading`, `My orders — empty`, `My orders — error`;
+- **Design:** [`design/web.pen`](../../design/web.pen), page "My orders": `My orders`, `My orders — loading`, `My orders — empty`, `My orders — error`;
   "Status badge" and "Empty state" in `design-system.md`
 
 ## Routes

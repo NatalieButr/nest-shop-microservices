@@ -2,7 +2,7 @@
 
 - **Status:** Draft
 - **Depends on:** `GET /api/products`, 003-cart ("Add to cart")
-- **Design:** `web.pen`, page "Catalog": `Catalog` (first card "In cart"), `Catalog — loading`, `Catalog — error`, `Catalog — mobile`
+- **Design:** [`design/web.pen`](../../design/web.pen), page "Catalog": `Catalog` (first card "In cart"), `Catalog — loading`, `Catalog — error`, `Catalog — mobile`
 
 ## Goal
 

@@ -1,7 +1,7 @@
 # 004 — Checkout and payment status: technical plan
 
 - **Spec:** [spec.md](spec.md)
-- **Design:** `web.pen`, page "Checkout & order": `Order — pending`, `Order — paid`, `Order — cancelled`,
+- **Design:** [`design/web.pen`](../../design/web.pen), page "Checkout & order": `Order — pending`, `Order — paid`, `Order — cancelled`,
   `Order — still processing`, `Order — not found`, `Cart — placing order`, `Cart — products unavailable`;
   "Status badge" and "Order timeline" in `design-system.md`
 

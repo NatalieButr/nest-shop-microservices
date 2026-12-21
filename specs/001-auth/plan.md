@@ -1,7 +1,7 @@
 # 001 — Auth: technical plan
 
 - **Spec:** [spec.md](spec.md)
-- **Design:** `web.pen`, page "Auth": `Sign up` (+ field errors, email taken, submitting, mobile), `Sign in` (+ wrong credentials, session expired, server error); `Header` component on "Design system"
+- **Design:** [`design/web.pen`](../../design/web.pen), page "Auth": `Sign up` (+ field errors, email taken, submitting, mobile), `Sign in` (+ wrong credentials, session expired, server error); `Header` component on "Design system"
 
 ## Routes
 

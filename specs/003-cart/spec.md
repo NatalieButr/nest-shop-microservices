@@ -2,7 +2,7 @@
 
 - **Status:** Draft
 - **Depends on:** 002-catalog (product data), 004-checkout ("Place order")
-- **Design:** `web.pen`, page "Cart": `Cart` (quantity at max on the first line, at min on the second), `Cart — empty`
+- **Design:** [`design/web.pen`](../../design/web.pen), page "Cart": `Cart` (quantity at max on the first line, at min on the second), `Cart — empty`
 
 ## Goal
 

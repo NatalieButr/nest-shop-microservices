@@ -2,7 +2,7 @@
 
 - **Status:** Draft
 - **Depends on:** 001-auth, 004-checkout (order page), `GET /api/orders`
-- **Design:** `web.pen`, page "My orders": `My orders`, `My orders — loading`, `My orders — empty`, `My orders — error`
+- **Design:** [`design/web.pen`](../../design/web.pen), page "My orders": `My orders`, `My orders — loading`, `My orders — empty`, `My orders — error`
 
 ## Goal
 

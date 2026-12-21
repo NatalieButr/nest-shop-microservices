@@ -2,7 +2,7 @@
 
 - **Status:** Draft
 - **Depends on:** 001-auth, 003-cart, `POST /api/orders`, `GET /api/orders/{id}`
-- **Design:** `web.pen`, page "Checkout & order": `Order — pending`, `Order — paid`, `Order — cancelled`, `Order — still processing`, `Order — not found`, `Cart — placing order`, `Cart — products unavailable` (signed-out cart: page "Cart")
+- **Design:** [`design/web.pen`](../../design/web.pen), page "Checkout & order": `Order — pending`, `Order — paid`, `Order — cancelled`, `Order — still processing`, `Order — not found`, `Cart — placing order`, `Cart — products unavailable` (signed-out cart: page "Cart")
 
 ## Goal
 

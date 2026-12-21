@@ -1,7 +1,7 @@
 # 003 — Cart: technical plan
 
 - **Spec:** [spec.md](spec.md)
-- **Design:** `web.pen`, page "Cart": `Cart` (quantity at max on the first line, at min on the second), `Cart — empty`;
+- **Design:** [`design/web.pen`](../../design/web.pen), page "Cart": `Cart` (quantity at max on the first line, at min on the second), `Cart — empty`;
   "Quantity stepper" and "Empty state" on "Design system"
 
 ## Routes
